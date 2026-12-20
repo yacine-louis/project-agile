@@ -53,6 +53,7 @@ export async function getSessionUser(): Promise<PublicUser | null> {
       email: users.email,
       name: users.name,
       role: users.role,
+      isActive: users.isActive,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -60,10 +61,17 @@ export async function getSessionUser(): Promise<PublicUser | null> {
       and(
         eq(sessions.tokenHash, hashToken(token)),
         gt(sessions.expiresAt, new Date()),
+        // Deactivated accounts lose platform access, even mid-session.
+        eq(users.isActive, true),
       ),
     )
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Revoke every session of a user (e.g. when their account is deactivated). */
+export async function revokeUserSessions(userId: string): Promise<void> {
+  await db.delete(sessions).where(eq(sessions.userId, userId));
 }
 
 /** Invalidate the current session server-side and clear the cookie. */

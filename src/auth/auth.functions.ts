@@ -58,6 +58,12 @@ export const loginFn = createServerFn({ method: "POST" })
     if (!user || !valid) {
       return { ok: false, error: INVALID_CREDENTIALS };
     }
+    if (!user.isActive) {
+      return {
+        ok: false,
+        error: "Ce compte est désactivé. Contactez le responsable PFE.",
+      };
+    }
 
     await createSession(user.id);
     const publicUser: PublicUser = {
@@ -65,6 +71,7 @@ export const loginFn = createServerFn({ method: "POST" })
       email: user.email,
       name: user.name,
       role: user.role,
+      isActive: user.isActive,
     };
     return {
       ok: true,

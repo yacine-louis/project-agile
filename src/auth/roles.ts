@@ -15,6 +15,12 @@ export interface PublicUser {
   email: string;
   name: string;
   role: Role;
+  isActive: boolean;
+}
+
+/** Account as managed by a PFE manager (responsable) — no password hash. */
+export interface ManagedUser extends PublicUser {
+  createdAt: string;
 }
 
 export function dashboardForRole(role: Role): string {
