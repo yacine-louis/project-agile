@@ -1,11 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getCurrentUser } from "~/auth/auth.functions";
+import { dashboardForRole } from "~/auth/roles";
 
 export const Route = createFileRoute("/")({
-  component: Home,
-  loader: async () => "data",
+  loader: async () => {
+    const user = await getCurrentUser();
+    if (user) throw redirect({ to: dashboardForRole(user.role) });
+    throw redirect({ to: "/login", search: { redirect: undefined } });
+  },
 });
-
-function Home() {
-  const state = Route.useLoaderData();
-  return <p>{state}</p>;
-}
