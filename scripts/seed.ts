@@ -9,18 +9,48 @@ import { users } from "../src/db/schema";
 import { hashPassword } from "../src/auth/password.server";
 import type { Role } from "../src/auth/roles";
 
-const SEED_USERS: Array<{ email: string; name: string; role: Role }> = [
-  { email: "student@univ.edu", name: "Alice Étudiante", role: "student" },
-  { email: "teacher@univ.edu", name: "Karim Enseignant", role: "teacher" },
+const SEED_USERS: Array<{
+  email: string;
+  name: string;
+  role: Role;
+  phone?: string;
+  studentNumber?: string;
+  program?: string;
+  level?: string;
+  department?: string;
+  specialty?: string;
+}> = [
+  {
+    email: "student@univ.edu",
+    name: "Alice Étudiante",
+    role: "student",
+    phone: "+212 6 61 00 00 01",
+    studentNumber: "22012345",
+    program: "Informatique",
+    level: "Master 2",
+  },
+  {
+    email: "teacher@univ.edu",
+    name: "Karim Enseignant",
+    role: "teacher",
+    phone: "+212 6 61 00 00 02",
+    department: "Informatique",
+    specialty: "Bases de données",
+  },
   {
     email: "supervisor@univ.edu",
     name: "Sara Encadrante",
     role: "supervisor",
+    phone: "+212 6 61 00 00 03",
+    department: "Informatique",
+    specialty: "Intelligence artificielle",
   },
   {
     email: "responsable@univ.edu",
     name: "Mohamed Responsable",
     role: "responsable",
+    phone: "+212 6 61 00 00 04",
+    department: "Informatique",
   },
 ];
 

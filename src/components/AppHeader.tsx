@@ -15,6 +15,12 @@ export function AppHeader({ user }: { user: PublicUser }) {
           Gestion des PFE
         </Link>
         <div className="flex items-center gap-4">
+          <Link
+            to="/dashboard/profile"
+            className="text-sm font-medium text-foreground hover:text-primary"
+          >
+            Mon profil
+          </Link>
           {user.role === "responsable" && (
             <Link
               to="/dashboard/users"
