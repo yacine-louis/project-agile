@@ -10,33 +10,157 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as DashboardAccessControlRouteImport } from './routes/dashboard/access-control'
+import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
+import { Route as DashboardResponsableRouteImport } from './routes/dashboard/responsable'
+import { Route as DashboardStudentRouteImport } from './routes/dashboard/student'
+import { Route as DashboardSupervisorRouteImport } from './routes/dashboard/supervisor'
+import { Route as DashboardTeacherRouteImport } from './routes/dashboard/teacher'
+import { Route as DashboardUsersRouteImport } from './routes/dashboard/users'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAccessControlRoute = DashboardAccessControlRouteImport.update({
+  id: '/access-control',
+  path: '/access-control',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardProfileRoute = DashboardProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardResponsableRoute = DashboardResponsableRouteImport.update({
+  id: '/responsable',
+  path: '/responsable',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardStudentRoute = DashboardStudentRouteImport.update({
+  id: '/student',
+  path: '/student',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSupervisorRoute = DashboardSupervisorRouteImport.update({
+  id: '/supervisor',
+  path: '/supervisor',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardTeacherRoute = DashboardTeacherRouteImport.update({
+  id: '/teacher',
+  path: '/teacher',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardUsersRoute = DashboardUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => DashboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRouteWithChildren
+  '/login': typeof LoginRoute
+  '/dashboard/access-control': typeof DashboardAccessControlRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/responsable': typeof DashboardResponsableRoute
+  '/dashboard/student': typeof DashboardStudentRoute
+  '/dashboard/supervisor': typeof DashboardSupervisorRoute
+  '/dashboard/teacher': typeof DashboardTeacherRoute
+  '/dashboard/users': typeof DashboardUsersRoute
+  '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/dashboard/access-control': typeof DashboardAccessControlRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/responsable': typeof DashboardResponsableRoute
+  '/dashboard/student': typeof DashboardStudentRoute
+  '/dashboard/supervisor': typeof DashboardSupervisorRoute
+  '/dashboard/teacher': typeof DashboardTeacherRoute
+  '/dashboard/users': typeof DashboardUsersRoute
+  '/dashboard': typeof DashboardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRouteWithChildren
+  '/login': typeof LoginRoute
+  '/dashboard/access-control': typeof DashboardAccessControlRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/responsable': typeof DashboardResponsableRoute
+  '/dashboard/student': typeof DashboardStudentRoute
+  '/dashboard/supervisor': typeof DashboardSupervisorRoute
+  '/dashboard/teacher': typeof DashboardTeacherRoute
+  '/dashboard/users': typeof DashboardUsersRoute
+  '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/dashboard'
+    | '/login'
+    | '/dashboard/access-control'
+    | '/dashboard/profile'
+    | '/dashboard/responsable'
+    | '/dashboard/student'
+    | '/dashboard/supervisor'
+    | '/dashboard/teacher'
+    | '/dashboard/users'
+    | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/dashboard/access-control'
+    | '/dashboard/profile'
+    | '/dashboard/responsable'
+    | '/dashboard/student'
+    | '/dashboard/supervisor'
+    | '/dashboard/teacher'
+    | '/dashboard/users'
+    | '/dashboard'
+  id:
+    | '__root__'
+    | '/'
+    | '/dashboard'
+    | '/login'
+    | '/dashboard/access-control'
+    | '/dashboard/profile'
+    | '/dashboard/responsable'
+    | '/dashboard/student'
+    | '/dashboard/supervisor'
+    | '/dashboard/teacher'
+    | '/dashboard/users'
+    | '/dashboard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRoute: typeof DashboardRouteWithChildren
+  LoginRoute: typeof LoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +172,109 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/': {
+      id: '/dashboard/'
+      path: '/'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/access-control': {
+      id: '/dashboard/access-control'
+      path: '/access-control'
+      fullPath: '/dashboard/access-control'
+      preLoaderRoute: typeof DashboardAccessControlRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/profile': {
+      id: '/dashboard/profile'
+      path: '/profile'
+      fullPath: '/dashboard/profile'
+      preLoaderRoute: typeof DashboardProfileRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/responsable': {
+      id: '/dashboard/responsable'
+      path: '/responsable'
+      fullPath: '/dashboard/responsable'
+      preLoaderRoute: typeof DashboardResponsableRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/student': {
+      id: '/dashboard/student'
+      path: '/student'
+      fullPath: '/dashboard/student'
+      preLoaderRoute: typeof DashboardStudentRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/supervisor': {
+      id: '/dashboard/supervisor'
+      path: '/supervisor'
+      fullPath: '/dashboard/supervisor'
+      preLoaderRoute: typeof DashboardSupervisorRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/teacher': {
+      id: '/dashboard/teacher'
+      path: '/teacher'
+      fullPath: '/dashboard/teacher'
+      preLoaderRoute: typeof DashboardTeacherRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/users': {
+      id: '/dashboard/users'
+      path: '/users'
+      fullPath: '/dashboard/users'
+      preLoaderRoute: typeof DashboardUsersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
+interface DashboardRouteChildren {
+  DashboardAccessControlRoute: typeof DashboardAccessControlRoute
+  DashboardProfileRoute: typeof DashboardProfileRoute
+  DashboardResponsableRoute: typeof DashboardResponsableRoute
+  DashboardStudentRoute: typeof DashboardStudentRoute
+  DashboardSupervisorRoute: typeof DashboardSupervisorRoute
+  DashboardTeacherRoute: typeof DashboardTeacherRoute
+  DashboardUsersRoute: typeof DashboardUsersRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+}
+
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccessControlRoute: DashboardAccessControlRoute,
+  DashboardProfileRoute: DashboardProfileRoute,
+  DashboardResponsableRoute: DashboardResponsableRoute,
+  DashboardStudentRoute: DashboardStudentRoute,
+  DashboardSupervisorRoute: DashboardSupervisorRoute,
+  DashboardTeacherRoute: DashboardTeacherRoute,
+  DashboardUsersRoute: DashboardUsersRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+}
+
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRoute: DashboardRouteWithChildren,
+  LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

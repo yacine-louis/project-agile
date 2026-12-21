@@ -49,6 +49,8 @@ pnpm dev          # vite dev on :3000
 pnpm build        # vite build && tsc --noEmit   (typecheck is part of build; there is no separate typecheck script)
 pnpm start        # node .output/server/index.mjs (after build)
 pnpm script <f>   # run a TS file with tsx
+pnpm test         # vitest run (unit tests, co-located *.test.ts; config: vitest.config.ts, node env)
+pnpm test:watch   # vitest watch mode
 
 pnpm db:generate  # drizzle-kit generate
 pnpm db:migrate   # drizzle-kit migrate
@@ -59,8 +61,12 @@ pnpm db:check     # drizzle-kit check
 pnpm db:up        # drizzle-kit up
 ```
 
-There is **no test runner, linter, or formatter** configured. Don't invent one
-unless asked; verify changes with `pnpm build` (includes `tsc --noEmit`).
+Tests use **Vitest** (`vitest.config.ts`, separate from `vite.config.ts` so
+tests skip the Start/Nitro/env plugins); test files are co-located
+`*.test.ts` under `src/` (Module 1 coverage: auth/RBAC/profile/user-account
+schemas and guards). There is still **no linter or formatter** configured.
+Verify changes with `pnpm test` and `pnpm build` (includes `tsc --noEmit`,
+which also typechecks the test files).
 
 ## Environment variables (important)
 
