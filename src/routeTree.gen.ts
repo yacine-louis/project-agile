@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as DashboardAccessControlRouteImport } from './routes/dashboard/access-control'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardResponsableRouteImport } from './routes/dashboard/responsable'
 import { Route as DashboardStudentRouteImport } from './routes/dashboard/student'
@@ -38,6 +39,11 @@ const LoginRoute = LoginRouteImport.update({
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAccessControlRoute = DashboardAccessControlRouteImport.update({
+  id: '/access-control',
+  path: '/access-control',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardProfileRoute = DashboardProfileRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
+  '/dashboard/access-control': typeof DashboardAccessControlRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
   '/dashboard/student': typeof DashboardStudentRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/dashboard/access-control': typeof DashboardAccessControlRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
   '/dashboard/student': typeof DashboardStudentRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
+  '/dashboard/access-control': typeof DashboardAccessControlRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
   '/dashboard/student': typeof DashboardStudentRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
     | '/'
     | '/dashboard'
     | '/login'
+    | '/dashboard/access-control'
     | '/dashboard/profile'
     | '/dashboard/responsable'
     | '/dashboard/student'
@@ -124,6 +134,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/dashboard/access-control'
     | '/dashboard/profile'
     | '/dashboard/responsable'
     | '/dashboard/student'
@@ -136,6 +147,7 @@ export interface FileRouteTypes {
     | '/'
     | '/dashboard'
     | '/login'
+    | '/dashboard/access-control'
     | '/dashboard/profile'
     | '/dashboard/responsable'
     | '/dashboard/student'
@@ -179,6 +191,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/access-control': {
+      id: '/dashboard/access-control'
+      path: '/access-control'
+      fullPath: '/dashboard/access-control'
+      preLoaderRoute: typeof DashboardAccessControlRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/profile': {
@@ -227,6 +246,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface DashboardRouteChildren {
+  DashboardAccessControlRoute: typeof DashboardAccessControlRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardResponsableRoute: typeof DashboardResponsableRoute
   DashboardStudentRoute: typeof DashboardStudentRoute
@@ -237,6 +257,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccessControlRoute: DashboardAccessControlRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardResponsableRoute: DashboardResponsableRoute,
   DashboardStudentRoute: DashboardStudentRoute,

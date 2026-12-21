@@ -93,11 +93,11 @@ export type UpdateMyProfileInput = v.InferOutput<typeof updateMyProfileSchema>;
 const STUDENT_ONLY = ["studentNumber", "program", "level"] as const;
 const STAFF_ONLY = ["department", "specialty"] as const;
 
-async function requireSessionUser(): Promise<PublicUser> {
-  const { getSessionUser } = await import("~/auth/session.server");
-  const user = await getSessionUser();
-  if (!user) throw new Error("Vous devez être connecté.");
-  return user;
+async function requireSessionUser(
+  permission: "profile:readOwn" | "profile:updateOwn",
+): Promise<PublicUser> {
+  const { requirePermission } = await import("~/auth/authorize.server");
+  return requirePermission(permission);
 }
 
 function toUserProfile(row: {
@@ -141,7 +141,7 @@ async function loadProfile(userId: string): Promise<UserProfile | null> {
 /** The connected user's own profile (role-specific fields included). */
 export const getMyProfileFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<UserProfile> => {
-    const user = await requireSessionUser();
+    const user = await requireSessionUser("profile:readOwn");
     const profile = await loadProfile(user.id);
     if (!profile) throw new Error("Compte introuvable.");
     return profile;
@@ -152,7 +152,7 @@ export const getMyProfileFn = createServerFn({ method: "GET" }).handler(
 export const updateMyProfileFn = createServerFn({ method: "POST" })
   .validator(updateMyProfileSchema)
   .handler(async ({ data }): Promise<ProfileResult> => {
-    const user = await requireSessionUser();
+    const user = await requireSessionUser("profile:updateOwn");
     const editable = PROFILE_EDITABLE_FIELDS[user.role];
 
     // Reject fields that do not belong to the caller's role when they

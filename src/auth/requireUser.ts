@@ -1,15 +1,19 @@
 import { redirect } from "@tanstack/react-router";
 import { getCurrentUser } from "./auth.functions";
+import { hasPermission, type Permission } from "./permissions";
 import { dashboardForRole, type PublicUser, type Role } from "./roles";
 
 /**
  * Route-loader guard: resolves the session user or redirects to /login.
- * When `requiredRole` is set, users with another role are redirected to
- * their own dashboard.
+ * When `requiredRole` is set (single role or list), users with another
+ * role are redirected to their own dashboard.
+ *
+ * This is a UX guard only — server functions must still enforce the
+ * permission themselves (see `~/auth/authorize.server`).
  */
 export async function requireUser(
   currentPath: string,
-  requiredRole?: Role,
+  requiredRole?: Role | readonly Role[],
 ): Promise<PublicUser> {
   const user = await getCurrentUser();
   if (!user) {
@@ -18,7 +22,28 @@ export async function requireUser(
       search: { redirect: currentPath },
     });
   }
-  if (requiredRole && user.role !== requiredRole) {
+  if (requiredRole) {
+    const allowed = Array.isArray(requiredRole)
+      ? requiredRole
+      : [requiredRole];
+    if (!allowed.includes(user.role)) {
+      throw redirect({ to: dashboardForRole(user.role) });
+    }
+  }
+  return user;
+}
+
+/**
+ * Same as `requireUser`, but gates on a permission (e.g. `users:read`)
+ * instead of an exact role. Users lacking it are redirected to their
+ * own dashboard.
+ */
+export async function requirePermissionRoute(
+  currentPath: string,
+  permission: Permission,
+): Promise<PublicUser> {
+  const user = await requireUser(currentPath);
+  if (!hasPermission(user.role, permission)) {
     throw redirect({ to: dashboardForRole(user.role) });
   }
   return user;

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { GraduationCap } from "lucide-react";
+import { hasPermission } from "~/auth/permissions";
 import { ROLE_LABELS, type PublicUser } from "~/auth/roles";
 import { LogoutButton } from "./LogoutButton";
 
@@ -21,12 +22,20 @@ export function AppHeader({ user }: { user: PublicUser }) {
           >
             Mon profil
           </Link>
-          {user.role === "responsable" && (
+          {hasPermission(user.role, "users:read") && (
             <Link
               to="/dashboard/users"
               className="text-sm font-medium text-foreground hover:text-primary"
             >
               Comptes utilisateurs
+            </Link>
+          )}
+          {hasPermission(user.role, "accessControl:read") && (
+            <Link
+              to="/dashboard/access-control"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Rôles et permissions
             </Link>
           )}
           <div className="text-right text-sm leading-tight">

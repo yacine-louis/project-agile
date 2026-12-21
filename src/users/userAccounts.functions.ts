@@ -1,14 +1,21 @@
 import * as v from "valibot";
 import { createServerFn } from "@tanstack/react-start";
+import type { Permission } from "~/auth/permissions";
 import { ROLES, type ManagedUser, type PublicUser } from "~/auth/roles";
 
 /**
- * User account management — PFE manager (responsable) only.
- * Every function re-checks the caller's role server-side; the route
- * loader guard alone is never trusted.
+ * User account management — PFE manager (responsable) only, via the RBAC
+ * guards in `~/auth/authorize.server`. Every function re-checks the
+ * caller's permission server-side; the route loader guard alone is never
+ * trusted. Students/teachers/supervisors hold none of the `users:*`
+ * permissions, so they are rejected here even if they call the function
+ * directly.
  */
 
-const FORBIDDEN = "Seul le responsable PFE peut gérer les comptes utilisateurs.";
+async function requireMgr(permission: Permission): Promise<PublicUser> {
+  const { requirePermission } = await import("~/auth/authorize.server");
+  return requirePermission(permission);
+}
 
 const emailSchema = v.pipe(
   v.string(),
@@ -67,13 +74,6 @@ export type MutateResult =
   | { ok: true; user: ManagedUser }
   | { ok: false; error: string };
 
-async function requireResponsable(): Promise<PublicUser> {
-  const { getSessionUser } = await import("~/auth/session.server");
-  const user = await getSessionUser();
-  if (!user || user.role !== "responsable") throw new Error(FORBIDDEN);
-  return user;
-}
-
 async function assertEmailFree(email: string, exceptId?: string): Promise<void> {
   const { db } = await import("~/db/client");
   const { users } = await import("~/db/schema");
@@ -125,7 +125,7 @@ async function applyDeactivation(targetId: string, isActive: boolean) {
 
 export const listUsersFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<ManagedUser[]> => {
-    await requireResponsable();
+    await requireMgr("users:read");
     const { db } = await import("~/db/client");
     const { users } = await import("~/db/schema");
     const rows = await db.select().from(users);
@@ -138,7 +138,10 @@ export const listUsersFn = createServerFn({ method: "GET" }).handler(
 export const createUserFn = createServerFn({ method: "POST" })
   .validator(createUserSchema)
   .handler(async ({ data }): Promise<MutateResult> => {
-    await requireResponsable();
+    const actor = await requireMgr("users:create");
+    // Creating an account with a role is a role assignment.
+    const { assertPermission } = await import("~/auth/authorize.server");
+    assertPermission(actor, "users:assignRole");
     try {
       await assertEmailFree(data.email);
     } catch (e) {
@@ -164,7 +167,7 @@ export const createUserFn = createServerFn({ method: "POST" })
 export const updateUserFn = createServerFn({ method: "POST" })
   .validator(updateUserSchema)
   .handler(async ({ data }): Promise<MutateResult> => {
-    const actor = await requireResponsable();
+    const actor = await requireMgr("users:update");
     const { db } = await import("~/db/client");
     const { users } = await import("~/db/schema");
     const { eq } = await import("drizzle-orm");
@@ -175,6 +178,12 @@ export const updateUserFn = createServerFn({ method: "POST" })
       .where(eq(users.id, data.id))
       .limit(1);
     if (!existing[0]) return { ok: false, error: "Compte introuvable." };
+
+    // Changing a user's role additionally requires the assignRole permission.
+    if (data.role !== existing[0].role) {
+      const { assertPermission } = await import("~/auth/authorize.server");
+      assertPermission(actor, "users:assignRole");
+    }
 
     try {
       assertNotSelfHarm(actor, data.id, {
@@ -215,7 +224,7 @@ export const updateUserFn = createServerFn({ method: "POST" })
 export const setUserActiveFn = createServerFn({ method: "POST" })
   .validator(setUserActiveSchema)
   .handler(async ({ data }): Promise<MutateResult> => {
-    const actor = await requireResponsable();
+    const actor = await requireMgr("users:setActive");
     const { db } = await import("~/db/client");
     const { users } = await import("~/db/schema");
     const { eq } = await import("drizzle-orm");

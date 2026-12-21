@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, Pencil, Plus, Power, Search, X } from "lucide-react";
-import { requireUser } from "~/auth/requireUser";
+import { permissionsForRole } from "~/auth/permissions";
+import { requirePermissionRoute } from "~/auth/requireUser";
 import { ROLES, ROLE_LABELS, type ManagedUser, type Role } from "~/auth/roles";
 import {
   createUserFn,
@@ -12,7 +13,7 @@ import {
 
 export const Route = createFileRoute("/dashboard/users")({
   loader: async ({ location }) => {
-    const user = await requireUser(location.href, "responsable");
+    const user = await requirePermissionRoute(location.href, "users:read");
     const users = await listUsersFn();
     return { user, users };
   },
@@ -286,6 +287,10 @@ function UsersPage() {
                   Vous ne pouvez pas modifier votre propre rôle.
                 </p>
               )}
+              <p className="text-xs text-muted-foreground">
+                Ce rôle donne accès à {permissionsForRole(form.role).length}{" "}
+                permissions (détail dans « Rôles et permissions »).
+              </p>
             </div>
             <div className="space-y-2">
               <label htmlFor="password" className="text-sm font-medium">
