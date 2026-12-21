@@ -19,6 +19,7 @@ import { Route as DashboardResponsableRouteImport } from './routes/dashboard/res
 import { Route as DashboardStudentRouteImport } from './routes/dashboard/student'
 import { Route as DashboardSupervisorRouteImport } from './routes/dashboard/supervisor'
 import { Route as DashboardTeacherRouteImport } from './routes/dashboard/teacher'
+import { Route as DashboardTeamRouteImport } from './routes/dashboard/team'
 import { Route as DashboardUsersRouteImport } from './routes/dashboard/users'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,11 @@ const DashboardTeacherRoute = DashboardTeacherRouteImport.update({
   path: '/teacher',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardTeamRoute = DashboardTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardUsersRoute = DashboardUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/student': typeof DashboardStudentRoute
   '/dashboard/supervisor': typeof DashboardSupervisorRoute
   '/dashboard/teacher': typeof DashboardTeacherRoute
+  '/dashboard/team': typeof DashboardTeamRoute
   '/dashboard/users': typeof DashboardUsersRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/dashboard/student': typeof DashboardStudentRoute
   '/dashboard/supervisor': typeof DashboardSupervisorRoute
   '/dashboard/teacher': typeof DashboardTeacherRoute
+  '/dashboard/team': typeof DashboardTeamRoute
   '/dashboard/users': typeof DashboardUsersRoute
   '/dashboard': typeof DashboardIndexRoute
 }
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/dashboard/student': typeof DashboardStudentRoute
   '/dashboard/supervisor': typeof DashboardSupervisorRoute
   '/dashboard/teacher': typeof DashboardTeacherRoute
+  '/dashboard/team': typeof DashboardTeamRoute
   '/dashboard/users': typeof DashboardUsersRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
     | '/dashboard/student'
     | '/dashboard/supervisor'
     | '/dashboard/teacher'
+    | '/dashboard/team'
     | '/dashboard/users'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/dashboard/student'
     | '/dashboard/supervisor'
     | '/dashboard/teacher'
+    | '/dashboard/team'
     | '/dashboard/users'
     | '/dashboard'
   id:
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/dashboard/student'
     | '/dashboard/supervisor'
     | '/dashboard/teacher'
+    | '/dashboard/team'
     | '/dashboard/users'
     | '/dashboard/'
   fileRoutesById: FileRoutesById
@@ -235,6 +247,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTeacherRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/team': {
+      id: '/dashboard/team'
+      path: '/team'
+      fullPath: '/dashboard/team'
+      preLoaderRoute: typeof DashboardTeamRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/users': {
       id: '/dashboard/users'
       path: '/users'
@@ -252,6 +271,7 @@ interface DashboardRouteChildren {
   DashboardStudentRoute: typeof DashboardStudentRoute
   DashboardSupervisorRoute: typeof DashboardSupervisorRoute
   DashboardTeacherRoute: typeof DashboardTeacherRoute
+  DashboardTeamRoute: typeof DashboardTeamRoute
   DashboardUsersRoute: typeof DashboardUsersRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
@@ -263,6 +283,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardStudentRoute: DashboardStudentRoute,
   DashboardSupervisorRoute: DashboardSupervisorRoute,
   DashboardTeacherRoute: DashboardTeacherRoute,
+  DashboardTeamRoute: DashboardTeamRoute,
   DashboardUsersRoute: DashboardUsersRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }

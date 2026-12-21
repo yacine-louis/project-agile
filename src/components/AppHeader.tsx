@@ -22,6 +22,14 @@ export function AppHeader({ user }: { user: PublicUser }) {
           >
             Mon profil
           </Link>
+          {hasPermission(user.role, "teams:readOwn") && (
+            <Link
+              to="/dashboard/team"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Mon équipe
+            </Link>
+          )}
           {hasPermission(user.role, "users:read") && (
             <Link
               to="/dashboard/users"

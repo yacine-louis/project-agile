@@ -1,5 +1,5 @@
 /**
- * Dev seed: one user per role.
+ * Dev seed: users for every role (two students so invitations can be tested).
  * Run with: pnpm db:push && pnpm script scripts/seed.ts
  * Password for every account (dev only): password123
  */
@@ -26,6 +26,15 @@ const SEED_USERS: Array<{
     role: "student",
     phone: "+212 6 61 00 00 01",
     studentNumber: "22012345",
+    program: "Informatique",
+    level: "Master 2",
+  },
+  {
+    email: "student2@univ.edu",
+    name: "Bob \u00c9tudiant",
+    role: "student",
+    phone: "+212 6 61 00 00 05",
+    studentNumber: "22012346",
     program: "Informatique",
     level: "Master 2",
   },
