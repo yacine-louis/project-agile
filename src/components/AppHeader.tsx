@@ -15,7 +15,31 @@ export function AppHeader({ user }: { user: PublicUser }) {
           <GraduationCap className="size-5 text-primary" aria-hidden />
           Gestion des PFE
         </Link>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center justify-end gap-4">
+          {hasPermission(user.role, "subjects:readCatalog") && (
+            <Link
+              to="/dashboard/catalogue"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Catalogue des sujets
+            </Link>
+          )}
+          {hasPermission(user.role, "subjects:updateOwn") && (
+            <Link
+              to="/dashboard/my-subjects"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Mes propositions
+            </Link>
+          )}
+          {hasPermission(user.role, "subjects:validate") && (
+            <Link
+              to="/dashboard/subject-proposals"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Validation des sujets
+            </Link>
+          )}
           <Link
             to="/dashboard/profile"
             className="text-sm font-medium text-foreground hover:text-primary"

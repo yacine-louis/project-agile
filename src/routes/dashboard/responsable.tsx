@@ -1,5 +1,5 @@
 ﻿import { Link, createFileRoute } from "@tanstack/react-router";
-import { ShieldCheck, Users } from "lucide-react";
+import { ClipboardCheck, ShieldCheck, Users } from "lucide-react";
 import { requireUser } from "~/auth/requireUser";
 import { RoleHome } from "~/components/RoleHome";
 
@@ -31,6 +31,13 @@ function Page() {
       >
         <ShieldCheck className="size-4 text-primary" aria-hidden />
         Rôles et permissions
+      </Link>
+      <Link
+        to="/dashboard/subject-proposals"
+        className="ml-3 mt-6 inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+      >
+        <ClipboardCheck className="size-4 text-primary" aria-hidden />
+        Validation des propositions de sujets
       </Link>
     </div>
   );
