@@ -1,0 +1,22 @@
+CREATE TABLE `subjects` (
+	`id` text PRIMARY KEY,
+	`title` text NOT NULL,
+	`description` text NOT NULL,
+	`domain` text NOT NULL,
+	`specialization` text NOT NULL,
+	`keywords` text DEFAULT '' NOT NULL,
+	`supervisor_name` text NOT NULL,
+	`supervision_info` text NOT NULL,
+	`available_places` integer NOT NULL,
+	`status` text DEFAULT 'pending' NOT NULL,
+	`published` integer DEFAULT false NOT NULL,
+	`proposed_by` text NOT NULL,
+	`validated_by` text,
+	`validated_at` integer,
+	`decision_comment` text,
+	`published_at` integer,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	CONSTRAINT `fk_subjects_proposed_by_users_id_fk` FOREIGN KEY (`proposed_by`) REFERENCES `users`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_subjects_validated_by_users_id_fk` FOREIGN KEY (`validated_by`) REFERENCES `users`(`id`) ON DELETE SET NULL
+);

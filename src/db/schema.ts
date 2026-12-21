@@ -1,6 +1,7 @@
 import { defineRelations } from "drizzle-orm";
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 import { ROLES } from "../auth/roles";
+import { SUBJECT_STATUSES } from "../subjects/subject.constants";
 
 export const users = sqliteTable("users", {
   id: text("id")
@@ -43,4 +44,47 @@ export const sessions = sqliteTable("sessions", {
     .$defaultFn(() => new Date()),
 });
 
-export const relations = defineRelations({ users, sessions });
+/**
+ * Module 2 — PFE subject proposals.
+ *
+ * Lifecycle: a proposal starts `pending`; the PFE manager accepts or rejects
+ * it (`validatedBy` / `validatedAt` / `decisionComment` record the decision).
+ * Only an `accepted` proposal can be `published` to the student catalogue.
+ * Any edit by the owner resets the proposal to `pending` and unpublishes it.
+ */
+export const subjects = sqliteTable("subjects", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  domain: text("domain").notNull(),
+  specialization: text("specialization").notNull(),
+  keywords: text("keywords").notNull().default(""),
+  supervisorName: text("supervisor_name").notNull(),
+  supervisionInfo: text("supervision_info").notNull(),
+  availablePlaces: integer("available_places").notNull(),
+  status: text("status", { enum: SUBJECT_STATUSES })
+    .notNull()
+    .default("pending"),
+  published: integer("published", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  proposedBy: text("proposed_by")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  validatedBy: text("validated_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  validatedAt: integer("validated_at", { mode: "timestamp_ms" }),
+  decisionComment: text("decision_comment"),
+  publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const relations = defineRelations({ users, sessions, subjects });

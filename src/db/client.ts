@@ -10,6 +10,7 @@ function createDb() {
 }
 
 type DB = ReturnType<typeof createDb>;
+export type { DB };
 
 const globalForDb = globalThis as unknown as { db?: DB };
 

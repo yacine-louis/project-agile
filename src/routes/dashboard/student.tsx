@@ -1,4 +1,5 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+﻿import { Link, createFileRoute } from "@tanstack/react-router";
+import { Library } from "lucide-react";
 import { requireUser } from "~/auth/requireUser";
 import { RoleHome } from "~/components/RoleHome";
 
@@ -11,10 +12,19 @@ export const Route = createFileRoute("/dashboard/student")({
 function Page() {
   const user = Route.useLoaderData();
   return (
-    <RoleHome
-      title="Tableau de bord étudiant"
-      description="Retrouvez ici vos projets de fin d'études."
-      user={user}
-    />
+    <div>
+      <RoleHome
+        title="Tableau de bord étudiant"
+        description="Parcourez le catalogue des sujets de PFE publiés pour trouver votre projet."
+        user={user}
+      />
+      <Link
+        to="/dashboard/catalogue"
+        className="mt-6 inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+      >
+        <Library className="size-4 text-primary" aria-hidden />
+        Catalogue des sujets de PFE
+      </Link>
+    </div>
   );
 }
