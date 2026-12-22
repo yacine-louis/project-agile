@@ -1,5 +1,5 @@
 ﻿import { Link, createFileRoute } from "@tanstack/react-router";
-import { ClipboardCheck, ShieldCheck, Users } from "lucide-react";
+import { ClipboardCheck, ClipboardList, ShieldCheck, Users } from "lucide-react";
 import { requireUser } from "~/auth/requireUser";
 import { RoleHome } from "~/components/RoleHome";
 
@@ -38,6 +38,13 @@ function Page() {
       >
         <ClipboardCheck className="size-4 text-primary" aria-hidden />
         Validation des propositions de sujets
+      </Link>
+      <Link
+        to="/dashboard/assignments"
+        className="ml-3 mt-6 inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+      >
+        <ClipboardList className="size-4 text-primary" aria-hidden />
+        Candidatures et affectations
       </Link>
     </div>
   );

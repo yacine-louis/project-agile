@@ -114,3 +114,57 @@ stateDiagram-v2
 
 A separate activity/state view is also available in
 [uml/state-diagram.md](./uml/state-diagram.md).
+
+---
+
+# Data Model — Module 3 (Équipes, candidatures, affectations)
+
+Source of truth: `src/db/schema.ts`. Migration:
+`drizzle/migrations/20261222124544_useful_whistler/migration.sql`
+(additive only — no existing table, column or row is modified).
+
+## Entity–Relationship diagram
+
+```mermaid
+erDiagram
+    USERS ||--o{ TEAMS : "creates (created_by)"
+    USERS ||--o| TEAM_MEMBERS : "belongs to"
+    TEAMS ||--|{ TEAM_MEMBERS : "has"
+    TEAMS ||--o{ TEAM_INVITATIONS : "sends"
+    USERS ||--o{ TEAM_INVITATIONS : "receives (invitee_id)"
+    TEAMS ||--o{ APPLICATIONS : "submits"
+    SUBJECTS ||--o{ APPLICATIONS : "receives"
+    TEAMS ||--o| ASSIGNMENTS : "is allocated"
+    SUBJECTS ||--o{ ASSIGNMENTS : "allocated to"
+    APPLICATIONS ||--o| ASSIGNMENTS : "produces"
+    USERS |o--o{ ASSIGNMENTS : "supervises (supervisor_id)"
+```
+
+## Tables added
+
+| Table | Columns | Constraints / indexes |
+| --- | --- | --- |
+| `teams` | `id` PK, `name`, `created_by` → `users.id`, `created_at`, `updated_at` | `created_by` indexed |
+| `team_members` | `id` PK, `team_id` → `teams.id` (cascade), `user_id` → `users.id`, `role` (`leader` \| `member`), `joined_at` | **`user_id` UNIQUE** (one team per student), `(team_id, user_id)` UNIQUE |
+| `team_invitations` | `id` PK, `team_id` → `teams.id`, `inviter_id` → `users.id`, `invitee_id` → `users.id`, `status` (`pending` \| `accepted` \| `rejected` \| `cancelled`), `created_at`, `responded_at` | partial UNIQUE `team_invitations_pending_unique (team_id, invitee_id) WHERE status = 'pending'` |
+| `applications` | `id` PK, `team_id` → `teams.id`, `subject_id` → `subjects.id`, `submitted_by` → `users.id`, `status` (`pending` \| `accepted` \| `rejected`), `message`, `decision_by` → `users.id`, `decision_at`, `decision_comment`, `created_at`, `updated_at` | UNIQUE `applications_team_subject_unique (team_id, subject_id)` |
+| `assignments` | `id` PK, `team_id` → `teams.id`, `subject_id` → `subjects.id`, `application_id` → `applications.id`, `supervisor_id` → `users.id` (nullable), `status` (`awaiting_supervisor` \| `active`), `assigned_by` → `users.id`, `assigned_at`, `supervisor_assigned_at`, `created_at`, `updated_at` | **`team_id` UNIQUE**, **`application_id` UNIQUE**, index `assignments_subject_idx (subject_id)` |
+
+`assignments.subject_id` is intentionally **not** unique: a subject with
+`available_places > 1` can host several teams. Each accepted application
+consumes one place, so a fully allocated subject disappears from the Module 2
+catalogue automatically.
+
+## Invariants enforced
+
+* One team per student → `team_members.user_id` UNIQUE.
+* One pending invitation per (team, invitee) → partial unique index.
+* One application per (team, subject) → unique index.
+* One assignment per team and per application → unique indexes.
+* `subjects.available_places` is decremented in the same transaction that
+  creates the assignment, so places can never be over-allocated.
+
+## Backward compatibility
+
+The migration only issues `CREATE TABLE` / `CREATE INDEX` statements. Existing
+`users`, `sessions` and `subjects` rows and relationships are untouched.

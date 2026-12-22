@@ -14,8 +14,12 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardAccessControlRouteImport } from './routes/dashboard/access-control'
+import { Route as DashboardApplicationReviewsRouteImport } from './routes/dashboard/application-reviews'
+import { Route as DashboardApplicationsRouteImport } from './routes/dashboard/applications'
+import { Route as DashboardAssignmentsRouteImport } from './routes/dashboard/assignments'
 import { Route as DashboardCatalogueRouteImport } from './routes/dashboard/catalogue'
 import { Route as DashboardMySubjectsRouteImport } from './routes/dashboard/my-subjects'
+import { Route as DashboardMyTeamRouteImport } from './routes/dashboard/my-team'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardResponsableRouteImport } from './routes/dashboard/responsable'
 import { Route as DashboardStudentRouteImport } from './routes/dashboard/student'
@@ -49,6 +53,22 @@ const DashboardAccessControlRoute = DashboardAccessControlRouteImport.update({
   path: '/access-control',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardApplicationReviewsRoute =
+  DashboardApplicationReviewsRouteImport.update({
+    id: '/application-reviews',
+    path: '/application-reviews',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardApplicationsRoute = DashboardApplicationsRouteImport.update({
+  id: '/applications',
+  path: '/applications',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAssignmentsRoute = DashboardAssignmentsRouteImport.update({
+  id: '/assignments',
+  path: '/assignments',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardCatalogueRoute = DashboardCatalogueRouteImport.update({
   id: '/catalogue',
   path: '/catalogue',
@@ -57,6 +77,11 @@ const DashboardCatalogueRoute = DashboardCatalogueRouteImport.update({
 const DashboardMySubjectsRoute = DashboardMySubjectsRouteImport.update({
   id: '/my-subjects',
   path: '/my-subjects',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardMyTeamRoute = DashboardMyTeamRouteImport.update({
+  id: '/my-team',
+  path: '/my-team',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardProfileRoute = DashboardProfileRouteImport.update({
@@ -101,8 +126,12 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
   '/dashboard/access-control': typeof DashboardAccessControlRoute
+  '/dashboard/application-reviews': typeof DashboardApplicationReviewsRoute
+  '/dashboard/applications': typeof DashboardApplicationsRoute
+  '/dashboard/assignments': typeof DashboardAssignmentsRoute
   '/dashboard/catalogue': typeof DashboardCatalogueRoute
   '/dashboard/my-subjects': typeof DashboardMySubjectsRoute
+  '/dashboard/my-team': typeof DashboardMyTeamRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
   '/dashboard/student': typeof DashboardStudentRoute
@@ -116,8 +145,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/dashboard/access-control': typeof DashboardAccessControlRoute
+  '/dashboard/application-reviews': typeof DashboardApplicationReviewsRoute
+  '/dashboard/applications': typeof DashboardApplicationsRoute
+  '/dashboard/assignments': typeof DashboardAssignmentsRoute
   '/dashboard/catalogue': typeof DashboardCatalogueRoute
   '/dashboard/my-subjects': typeof DashboardMySubjectsRoute
+  '/dashboard/my-team': typeof DashboardMyTeamRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
   '/dashboard/student': typeof DashboardStudentRoute
@@ -133,8 +166,12 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
   '/dashboard/access-control': typeof DashboardAccessControlRoute
+  '/dashboard/application-reviews': typeof DashboardApplicationReviewsRoute
+  '/dashboard/applications': typeof DashboardApplicationsRoute
+  '/dashboard/assignments': typeof DashboardAssignmentsRoute
   '/dashboard/catalogue': typeof DashboardCatalogueRoute
   '/dashboard/my-subjects': typeof DashboardMySubjectsRoute
+  '/dashboard/my-team': typeof DashboardMyTeamRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
   '/dashboard/student': typeof DashboardStudentRoute
@@ -151,8 +188,12 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/dashboard/access-control'
+    | '/dashboard/application-reviews'
+    | '/dashboard/applications'
+    | '/dashboard/assignments'
     | '/dashboard/catalogue'
     | '/dashboard/my-subjects'
+    | '/dashboard/my-team'
     | '/dashboard/profile'
     | '/dashboard/responsable'
     | '/dashboard/student'
@@ -166,8 +207,12 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/dashboard/access-control'
+    | '/dashboard/application-reviews'
+    | '/dashboard/applications'
+    | '/dashboard/assignments'
     | '/dashboard/catalogue'
     | '/dashboard/my-subjects'
+    | '/dashboard/my-team'
     | '/dashboard/profile'
     | '/dashboard/responsable'
     | '/dashboard/student'
@@ -182,8 +227,12 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/dashboard/access-control'
+    | '/dashboard/application-reviews'
+    | '/dashboard/applications'
+    | '/dashboard/assignments'
     | '/dashboard/catalogue'
     | '/dashboard/my-subjects'
+    | '/dashboard/my-team'
     | '/dashboard/profile'
     | '/dashboard/responsable'
     | '/dashboard/student'
@@ -237,6 +286,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccessControlRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/application-reviews': {
+      id: '/dashboard/application-reviews'
+      path: '/application-reviews'
+      fullPath: '/dashboard/application-reviews'
+      preLoaderRoute: typeof DashboardApplicationReviewsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/applications': {
+      id: '/dashboard/applications'
+      path: '/applications'
+      fullPath: '/dashboard/applications'
+      preLoaderRoute: typeof DashboardApplicationsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/assignments': {
+      id: '/dashboard/assignments'
+      path: '/assignments'
+      fullPath: '/dashboard/assignments'
+      preLoaderRoute: typeof DashboardAssignmentsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/catalogue': {
       id: '/dashboard/catalogue'
       path: '/catalogue'
@@ -249,6 +319,13 @@ declare module '@tanstack/react-router' {
       path: '/my-subjects'
       fullPath: '/dashboard/my-subjects'
       preLoaderRoute: typeof DashboardMySubjectsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/my-team': {
+      id: '/dashboard/my-team'
+      path: '/my-team'
+      fullPath: '/dashboard/my-team'
+      preLoaderRoute: typeof DashboardMyTeamRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/profile': {
@@ -305,8 +382,12 @@ declare module '@tanstack/react-router' {
 
 interface DashboardRouteChildren {
   DashboardAccessControlRoute: typeof DashboardAccessControlRoute
+  DashboardApplicationReviewsRoute: typeof DashboardApplicationReviewsRoute
+  DashboardApplicationsRoute: typeof DashboardApplicationsRoute
+  DashboardAssignmentsRoute: typeof DashboardAssignmentsRoute
   DashboardCatalogueRoute: typeof DashboardCatalogueRoute
   DashboardMySubjectsRoute: typeof DashboardMySubjectsRoute
+  DashboardMyTeamRoute: typeof DashboardMyTeamRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardResponsableRoute: typeof DashboardResponsableRoute
   DashboardStudentRoute: typeof DashboardStudentRoute
@@ -319,8 +400,12 @@ interface DashboardRouteChildren {
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccessControlRoute: DashboardAccessControlRoute,
+  DashboardApplicationReviewsRoute: DashboardApplicationReviewsRoute,
+  DashboardApplicationsRoute: DashboardApplicationsRoute,
+  DashboardAssignmentsRoute: DashboardAssignmentsRoute,
   DashboardCatalogueRoute: DashboardCatalogueRoute,
   DashboardMySubjectsRoute: DashboardMySubjectsRoute,
+  DashboardMyTeamRoute: DashboardMyTeamRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardResponsableRoute: DashboardResponsableRoute,
   DashboardStudentRoute: DashboardStudentRoute,

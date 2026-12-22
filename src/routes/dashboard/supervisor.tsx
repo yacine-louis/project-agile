@@ -1,5 +1,5 @@
 ﻿import { Link, createFileRoute } from "@tanstack/react-router";
-import { FilePlus2 } from "lucide-react";
+import { ClipboardList, FilePlus2 } from "lucide-react";
 import { requireUser } from "~/auth/requireUser";
 import { RoleHome } from "~/components/RoleHome";
 
@@ -24,6 +24,13 @@ function Page() {
       >
         <FilePlus2 className="size-4 text-primary" aria-hidden />
         Mes propositions de sujets
+      </Link>
+      <Link
+        to="/dashboard/application-reviews"
+        className="ml-3 mt-6 inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+      >
+        <ClipboardList className="size-4 text-primary" aria-hidden />
+        Candidatures à mes sujets
       </Link>
     </div>
   );

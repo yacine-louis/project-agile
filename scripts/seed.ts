@@ -52,6 +52,16 @@ const SEED_USERS: Array<{
     phone: "+212 6 61 00 00 04",
     department: "Informatique",
   },
+  // Second student account: needed to form a complete binôme (Module 3).
+  {
+    email: "student2@univ.edu",
+    name: "Bob Étudiant",
+    role: "student",
+    phone: "+212 6 61 00 00 05",
+    studentNumber: "22012346",
+    program: "Informatique",
+    level: "Master 2",
+  },
 ];
 
 const passwordHash = await hashPassword("password123");
