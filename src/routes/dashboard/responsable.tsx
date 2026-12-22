@@ -1,5 +1,11 @@
 ﻿import { Link, createFileRoute } from "@tanstack/react-router";
-import { ClipboardCheck, ClipboardList, ShieldCheck, Users } from "lucide-react";
+import {
+  ClipboardCheck,
+  ClipboardList,
+  FolderKanban,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { requireUser } from "~/auth/requireUser";
 import { RoleHome } from "~/components/RoleHome";
 
@@ -45,6 +51,13 @@ function Page() {
       >
         <ClipboardList className="size-4 text-primary" aria-hidden />
         Candidatures et affectations
+      </Link>
+      <Link
+        to="/dashboard/projects"
+        className="ml-3 mt-6 inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+      >
+        <FolderKanban className="size-4 text-primary" aria-hidden />
+        Suivi et encadrement des PFE
       </Link>
     </div>
   );

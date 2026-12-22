@@ -1,48 +1,65 @@
-# Module 2 — Gestion des sujets de PFE (documentation)
+# UniPFE — Documentation (Modules 2–4)
 
-This folder documents the features added for **User Stories 1–6** of the PFE
-subject management module.
+This folder documents the implemented modules of the PFE management platform:
+- **Module 2** — Gestion des sujets de PFE (User Stories 1–6)
+- **Module 3** — Équipes, candidatures et affectations ([module3-report.md](./module3-report.md))
+- **Module 4** — Suivi et encadrement des PFE + reprise Modules 5–6 ([module4-report.md](./module4-report.md))
 
 | Document | Contents |
 | --- | --- |
-| [features.md](./features.md) | Feature list, user stories, acceptance criteria → implementation/tests mapping |
-| [data-model.md](./data-model.md) | Relational data model, `subjects` table, relationships and lifecycle |
-| [api-model.md](./api-model.md) | Server functions, validation schemas, DTOs, permissions and error model |
-| [uml/use-case-diagram.md](./uml/use-case-diagram.md) | UML use case view (actors and use cases) |
-| [uml/class-diagram.md](./uml/class-diagram.md) | UML class diagram of the module |
-| [uml/sequence-diagrams.md](./uml/sequence-diagrams.md) | Sequence diagrams for propose/edit, validate/publish, browse/search |
-| [uml/state-diagram.md](./uml/state-diagram.md) | UML state machine for a subject proposal |
-| [uml/activity-diagram.md](./uml/activity-diagram.md) | Activity diagram of the end-to-end workflow |
+| [features.md](./features.md) | Feature list, acceptance criteria → implementation/tests mapping (Modules 2–4) |
+| [data-model.md](./data-model.md) | Relational data model, tables, relationships and lifecycles (Modules 2–4) |
+| [api-model.md](./api-model.md) | Server functions, validation schemas, DTOs, permissions and error model (Modules 2–4) |
+| [module3-report.md](./module3-report.md) | Module 3 implementation report |
+| [module4-report.md](./module4-report.md) | Module 4 implementation report, verification results and Modules 5–6 handoff notes |
+| [uml/use-case-diagram.md](./uml/use-case-diagram.md) | UML use case view (Module 2) |
+| [uml/class-diagram.md](./uml/class-diagram.md) | UML class diagram (Module 2) |
+| [uml/sequence-diagrams.md](./uml/sequence-diagrams.md) | Sequence diagrams (Module 2) |
+| [uml/state-diagram.md](./uml/state-diagram.md) | UML state machine for a subject proposal (Module 2) |
+| [uml/activity-diagram.md](./uml/activity-diagram.md) | Activity diagram of the subject workflow (Module 2) |
 
-## Code map
+## Code map (Modules 2–4)
 
 ```
 src/
-  subjects/
-    subject.constants.ts        # statuses, labels, limits, DTOs (client-safe)
-    subjects.schemas.ts         # Valibot strict input schemas
-    subjects.logic.ts           # pure business rules (visibility, reset, filters)
-    subjects.service.server.ts  # DB access + authorization + transitions
-    subjects.functions.ts       # TanStack Start server functions
-    *.test.ts                   # schema, logic and in-memory SQLite service tests
+  subjects/                     # Module 2: proposals, validation, catalogue
+  teams/                        # Module 3: teams & invitations
+  applications/                 # Module 3: applications & review
+  assignments/                  # Module 3: allocations & supervisor assignment
+  projects/                     # Module 4: milestones, versioned deliverables, meetings, comments
+    project.constants.ts        # statuses, labels, limits, DTOs (client-safe)
+    projects.schemas.ts         # Valibot strict input schemas
+    projects.logic.ts           # pure business rules (progress, versioning, checks)
+    documentStorage.server.ts   # local disk storage under UPLOAD_DIR (lazy env lookup)
+    projects.service.server.ts  # DB access + authorization + transactions
+    projects.functions.ts       # TanStack Start server functions (incl. FormData upload)
+    projects.service.test.ts    # unit + integration tests (in-memory SQLite + storage stub)
   components/
     SubjectStatusBadge.tsx      # status / publication badges
+    ApplicationStatusBadge.tsx  # application / invitation badges
+    AssignmentStatusBadge.tsx   # assignment badges
   routes/dashboard/
-    my-subjects.tsx             # teacher/supervisor: list + create + edit own proposals
-    subject-proposals.tsx       # PFE manager: consult, accept/reject, publish/unpublish
-    catalogue.tsx               # student: published catalogue with search & filters
-  db/schema.ts                  # `subjects` table (Drizzle)
-drizzle/migrations/
-  20261221103113_brown_the_executioner/migration.sql  # creates `subjects`
+    my-subjects.tsx             # teacher/supervisor: own proposals
+    subject-proposals.tsx       # PFE manager: validate/publish
+    catalogue.tsx               # student: published catalogue
+    my-team.tsx                 # student: team & invitations
+    applications.tsx            # student: apply & track applications
+    application-reviews.tsx     # teacher/supervisor: applications to own subjects
+    assignments.tsx             # PFE manager: allocations & supervisors
+    projects/index.tsx          # student/supervisor/manager: accessible PFE list
+    projects/$projectId.tsx     # student/supervisor/manager: milestones, docs, meetings, comments
+  db/schema.ts                  # Drizzle schema (all tables Modules 1–4)
+drizzle/migrations/             # SQL migration files replayed by tests
 ```
 
 ## Running the checks
 
 ```bash
-pnpm test    # 93 tests across 10 files, including Module 2 schema/logic/service tests
+pnpm test    # 176 tests across 15 files (Modules 1–4, works without .env)
 pnpm build   # vite build (regenerates routeTree.gen.ts) && tsc --noEmit
 ```
 
-> Note: the tests run the service layer against an in-memory SQLite database
-> built from the real files in `drizzle/migrations/`, so the table schema and
-> SQL queries are verified, not mocked.
+> Note: use `pnpm db:push` (not `pnpm db:migrate`, as there is no migration
+> journal in `drizzle/migrations/`) to sync `dev.db`. Tests run against an
+> in-memory SQLite database built from the real SQL files in
+> `drizzle/migrations/`.

@@ -10,7 +10,7 @@ export function AppHeader({ user }: { user: PublicUser }) {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link
           to="/dashboard"
-          className="flex items-center gap-2 font-semibold text-foreground"
+          className="flex shrink-0 items-center gap-2 whitespace-nowrap font-semibold text-foreground"
         >
           <GraduationCap className="size-5 text-primary" aria-hidden />
           Gestion des PFE
@@ -70,6 +70,16 @@ export function AppHeader({ user }: { user: PublicUser }) {
               className="text-sm font-medium text-foreground hover:text-primary"
             >
               Candidatures et affectations
+            </Link>
+          )}
+          {(hasPermission(user.role, "projects:readOwn") ||
+            hasPermission(user.role, "projects:readSupervised") ||
+            hasPermission(user.role, "projects:readAll")) && (
+            <Link
+              to="/dashboard/projects"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Suivi des PFE
             </Link>
           )}
           <Link

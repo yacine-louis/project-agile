@@ -2,7 +2,9 @@ import {
   PERMISSION_LABELS,
   canAccessProject,
   canManageOwnSubject,
+  canSuperviseProject,
   hasPermission,
+  isProjectMember,
   type Permission,
   type PermissionSubject,
 } from "./permissions";
@@ -80,6 +82,30 @@ export function assertCanAccessProject(
   if (!canAccessProject(user, project)) {
     throw new ForbiddenError(
       "Vous n'êtes pas autorisé à accéder à ce projet de fin d'études.",
+    );
+  }
+}
+
+/** Module 4 — only the assigned supervisor or the PFE manager may supervise. */
+export function assertCanSuperviseProject(
+  user: PermissionSubject,
+  project: { supervisorId: string | null },
+): void {
+  if (!canSuperviseProject(user, project)) {
+    throw new ForbiddenError(
+      "Vous n'êtes pas l'encadrant de ce projet de fin d'études.",
+    );
+  }
+}
+
+/** Module 4 — only a member student team may act on their own project. */
+export function assertIsProjectMember(
+  user: PermissionSubject,
+  memberIds: readonly string[],
+): void {
+  if (!isProjectMember(user, memberIds)) {
+    throw new ForbiddenError(
+      "Vous n'appartenez pas à l'équipe de ce projet de fin d'études.",
     );
   }
 }
