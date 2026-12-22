@@ -113,3 +113,75 @@ Tests: `US6 — search and filter subjects`,
 Permissions are always enforced server-side in both the server-function
 wrapper (`requirePermission`) and the service (`assertPermission` /
 `assertCanManageOwnSubject`); route guards and hidden links are UX only.
+
+---
+
+# Features — Module 3 (Équipes, candidatures, affectations)
+
+All UI text is in French. Module 3 reuses the Module 1 roles/permissions
+(`teams:create`, `teams:invite`, `applications:create`,
+`applications:readOwn`, `applications:reviewOwnSubject`,
+`assignments:manage`) and the Module 2 subject catalogue; no existing
+permission, entity or endpoint was changed.
+
+## US7 — Constitution des équipes (binômes)
+
+> As a Student, I want to create my PFE team and invite another student, so
+> that we can apply for a subject together.
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| A student can create a team (binôme) and becomes its leader. | `createTeamFn` (`POST`, `teams:create`) → `createTeam`; inserts the team and a `team_members` row with role `leader` in one transaction. |
+| A student can invite another student. | `inviteStudentFn` (`POST`, `teams:invite`) → `inviteStudent`; only a member of the team may invite, the invitee must be an active student without a team. |
+| The invited student can accept or reject. | `respondInvitationFn` (`POST`, `teams:invite`) → `respondToInvitation`; accepting adds the member, rejects/completes the team. |
+| Members and invitation statuses are visible. | `getTeamOverviewFn` (`GET`, `teams:create`) returns the team, its members and sent/received invitations with statuses (`pending`, `accepted`, `rejected`, `cancelled`). |
+| A student cannot belong to two teams. | `team_members.user_id` is `UNIQUE`; the service re-checks inside the transaction and returns a clear French error. |
+| Duplicate invitations are impossible. | Partial unique index `team_invitations_pending_unique` on `(team_id, invitee_id) WHERE status = 'pending'` + service check. |
+| Only authorised users can act. | Every server function re-checks the RBAC permission server-side; the service layer also verifies team membership/leadership. |
+| Invalid/conflicting operations are handled. | `checkInvitationEligibility` / `checkInvitationResponse` (`src/teams/teams.logic.ts`) return explicit reasons (team full, already in a team, invitation already answered, own invitation, …). |
+| The leader can rename the team. | `renameTeamFn` (`POST`, `teams:create`, leader only) → `renameTeam`; name normalised (trim + collapsed spaces) and validated by `renameTeamSchema` (2–80 chars); other members/outsiders get a 403. |
+| The leader can delete the team permanently, after confirmation. | `deleteTeamFn` (`POST`, `teams:create`, leader only) → `deleteTeam`; the UI shows an inline confirmation ("Confirmez-vous la suppression définitive de l'équipe « … » ?") before calling the endpoint. Memberships, invitations and candidatures are deleted in the same transaction. Refused with a clear message when the team is already assigned to a subject (`checkTeamDeletion`), so a PFE assignment can never be silently dropped. |
+
+UI: `/dashboard/my-team` (create team, members, pending received
+invitations, invite picker, sent invitations with cancel, history, rename
+form and delete-with-confirmation zone for the leader).
+
+Tests: `src/teams/teams.logic.test.ts`, `src/teams/teams.service.test.ts`.
+
+## US8/US9 — Candidatures
+
+> As a Student team, I want to apply for a published subject and track my
+> applications.
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Published subjects from the Module 2 catalogue are displayed. | `/dashboard/applications` reuses `listPublishedSubjectsFn` (`subjects:readCatalog`); no separate subject system. |
+| A team applies for a subject with an optional message. | `submitApplicationFn` (`POST`, `applications:create`) → `submitApplication`; message normalised and capped at 500 chars. |
+| Applications are tracked (pending / accepted / rejected). | `listOwnApplicationsFn` (`GET`, `applications:readOwn`) returns the team's applications with status, decision author/date/comment. |
+| The team's own assignment is visible. | `getOwnAssignmentFn` (`GET`, `applications:readOwn`) returns subject, supervisor and assignment status. |
+| Duplicates and invalid applications are prevented. | Unique index `applications_team_subject_unique` on `(team_id, subject_id)`; `checkApplicationEligibility` requires a complete binôme, no existing assignment, a published accepted subject with places left, and one application per subject. |
+| Permissions are respected. | Server-side RBAC check + service-level ownership check (the actor must belong to the team). |
+
+UI: `/dashboard/applications`.
+
+Tests: `src/applications/applications.service.test.ts`.
+
+## US10/US11 — Affectations
+
+> As the PFE manager (responsable), I want to review applications, allocate
+> subjects to teams and assign supervisors.
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Applications are listed with team and subject information. | `listApplicationsForReviewFn` (`GET`, `assignments:manage` or `applications:reviewOwnSubject`) → `listApplicationsForReview`; the manager sees all, a teacher/supervisor only the applications to subjects they proposed. |
+| The manager accepts or rejects an application. | `reviewApplicationFn` (`POST`, same guard) → `reviewApplication`. Accepting creates the assignment (`awaiting_supervisor`), decrements `subjects.available_places` and auto-rejects the team's other pending applications — all in one transaction. |
+| Subjects are assigned to teams. | The assignment row is the allocation; a team has at most one assignment (`assignments.team_id` UNIQUE) and an application produces at most one assignment (`assignments.application_id` UNIQUE). |
+| Supervisors are assigned. | `assignSupervisorFn` (`POST`, `assignments:manage`) → `assignSupervisor`; `listSupervisorCandidatesFn` returns active `teacher`/`supervisor` accounts; `removeSupervisorFn` detaches the current supervisor. |
+| Assignment conflicts are prevented and explained. | `checkApplicationReview` (team already assigned, subject unpublished, no place left → “Conflit : …”), `checkSupervisorAssignment` (assignment already has a supervisor, inactive account, wrong role), `checkSupervisorRemoval`. |
+| Assignment status is displayed. | `listAssignmentsFn` (`GET`, `assignments:manage`) returns `awaiting_supervisor` / `active` with subject, team, members, supervisor and dates. |
+| Only authorised users can manage. | `assignments:manage` for the manager; `applications:reviewOwnSubject` for teachers/supervisors (own subjects only). |
+
+UI: `/dashboard/assignments` (responsable), `/dashboard/application-reviews`
+(teacher/supervisor).
+
+Tests: `src/assignments/assignments.service.test.ts`.

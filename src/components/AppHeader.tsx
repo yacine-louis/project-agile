@@ -40,6 +40,38 @@ export function AppHeader({ user }: { user: PublicUser }) {
               Validation des sujets
             </Link>
           )}
+          {hasPermission(user.role, "teams:create") && (
+            <Link
+              to="/dashboard/my-team"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Mon équipe
+            </Link>
+          )}
+          {hasPermission(user.role, "applications:readOwn") && (
+            <Link
+              to="/dashboard/applications"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Mes candidatures
+            </Link>
+          )}
+          {hasPermission(user.role, "applications:reviewOwnSubject") && (
+            <Link
+              to="/dashboard/application-reviews"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Candidatures à mes sujets
+            </Link>
+          )}
+          {hasPermission(user.role, "assignments:manage") && (
+            <Link
+              to="/dashboard/assignments"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Candidatures et affectations
+            </Link>
+          )}
           <Link
             to="/dashboard/profile"
             className="text-sm font-medium text-foreground hover:text-primary"

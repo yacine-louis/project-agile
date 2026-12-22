@@ -184,3 +184,82 @@ throw `UnauthorizedError` (401) or `ForbiddenError` (403).
 
 Route guards are UX only; server functions and service functions enforce the
 same permissions independently.
+
+---
+
+# API Model — Module 3 (Équipes, candidatures, affectations)
+
+Same conventions as Module 2: **TanStack Start server functions**
+(`createServerFn`), valibot strict schemas, session user resolved server-side,
+RBAC permission re-checked in the function **and** in the service layer.
+
+## Endpoints — Équipes (`src/teams/teams.functions.ts`)
+
+| Server function | HTTP | Permission | Input schema | Output |
+| --- | --- | --- | --- | --- |
+| `createTeamFn` | `POST` | `teams:create` | `createTeamSchema` | `TeamMutationResult` |
+| `renameTeamFn` | `POST` | `teams:create` (leader only) | `renameTeamSchema` | `TeamMutationResult` |
+| `deleteTeamFn` | `POST` | `teams:create` (leader only) | `deleteTeamSchema` | `TeamDeletionResult` |
+| `getTeamOverviewFn` | `GET` | `teams:create` | — | `TeamOverview` |
+| `listStudentCandidatesFn` | `GET` | `teams:invite` | — | `StudentCandidateDTO[]` |
+| `inviteStudentFn` | `POST` | `teams:invite` | `inviteStudentSchema` | `InvitationMutationResult` |
+| `respondInvitationFn` | `POST` | `teams:invite` | `respondInvitationSchema` | `InvitationMutationResult` |
+| `cancelInvitationFn` | `POST` | `teams:invite` | `cancelInvitationSchema` | `InvitationMutationResult` |
+
+## Endpoints — Candidatures (`src/applications/applications.functions.ts`)
+
+| Server function | HTTP | Permission | Input schema | Output |
+| --- | --- | --- | --- | --- |
+| `submitApplicationFn` | `POST` | `applications:create` | `applyToSubjectSchema` | `ApplicationMutationResult` |
+| `listOwnApplicationsFn` | `GET` | `applications:readOwn` | — | `ApplicationDTO[]` |
+| `listApplicationsForReviewFn` | `GET` | `assignments:manage` **or** `applications:reviewOwnSubject` | — | `ApplicationDTO[]` |
+| `reviewApplicationFn` | `POST` | `assignments:manage` **or** `applications:reviewOwnSubject` | `reviewApplicationSchema` | `ApplicationMutationResult` |
+
+## Endpoints — Affectations (`src/assignments/assignments.functions.ts`)
+
+| Server function | HTTP | Permission | Input schema | Output |
+| --- | --- | --- | --- | --- |
+| `listAssignmentsFn` | `GET` | `assignments:manage` | — | `AssignmentDTO[]` |
+| `listSupervisorCandidatesFn` | `GET` | `assignments:manage` | — | `SupervisorCandidateDTO[]` |
+| `assignSupervisorFn` | `POST` | `assignments:manage` | `assignSupervisorSchema` | `AssignmentMutationResult` |
+| `removeSupervisorFn` | `POST` | `assignments:manage` | `removeSupervisorSchema` | `AssignmentMutationResult` |
+| `getOwnAssignmentFn` | `GET` | `applications:readOwn` | — | `AssignmentDTO \| null` |
+
+### Why two permissions on review endpoints
+
+The PFE manager (`responsable`) holds `assignments:manage` but **not**
+`applications:reviewOwnSubject`, while teachers/supervisors hold the opposite.
+No single permission covers both, so the review endpoints accept either one
+(`requireReviewer()` in `applications.functions.ts`); the service layer then
+restricts teachers/supervisors to the subjects they proposed. The permission
+matrix in `src/auth/permissions.ts` was not modified.
+
+## Request schemas
+
+```ts
+// src/teams/teams.schemas.ts
+createTeamSchema        = { name: string }                       // 2..80, trimmed
+inviteStudentSchema     = { teamId: string, inviteeId: string }  // uuid
+respondInvitationSchema = { invitationId: string, decision: "accepted" | "rejected" }
+cancelInvitationSchema  = { invitationId: string }
+
+// src/applications/applications.schemas.ts
+applyToSubjectSchema    = { subjectId: string, message?: string }        // <= 500
+reviewApplicationSchema = { applicationId: string, decision: "accepted" | "rejected", comment?: string } // <= 500
+
+// src/assignments/assignments.schemas.ts
+assignSupervisorSchema  = { assignmentId: string, supervisorId: string }
+removeSupervisorSchema  = { assignmentId: string }
+```
+
+All are `v.strictObject` — server-managed fields (`status`, `decisionBy`,
+`supervisorId` on an assignment, …) are rejected if sent by the client.
+
+## Error semantics
+
+Business conflicts are returned as `{ ok: false, error: string }` with an
+explicit French message (e.g. “Conflit : cette équipe est déjà affectée à un
+autre sujet…”, “Ce sujet n'a plus de place disponible.”). Authorisation
+failures throw `UnauthorizedError` (401) / `ForbiddenError` (403) from
+`src/auth/authorize.server.ts`. Input validation failures are rejected by the
+valibot validator before the handler runs.
