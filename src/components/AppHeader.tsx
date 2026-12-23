@@ -82,6 +82,17 @@ export function AppHeader({ user }: { user: PublicUser }) {
               Suivi des PFE
             </Link>
           )}
+          {(hasPermission(user.role, "defenses:submitFinalOwn") ||
+            hasPermission(user.role, "defenses:manage") ||
+            hasPermission(user.role, "defenses:evaluate") ||
+            hasPermission(user.role, "projects:readSupervised")) && (
+            <Link
+              to="/dashboard/graduations"
+              className="text-sm font-medium text-foreground hover:text-primary"
+            >
+              Soutenances
+            </Link>
+          )}
           <Link
             to="/dashboard/profile"
             className="text-sm font-medium text-foreground hover:text-primary"

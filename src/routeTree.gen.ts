@@ -27,6 +27,8 @@ import { Route as DashboardSubjectProposalsRouteImport } from './routes/dashboar
 import { Route as DashboardSupervisorRouteImport } from './routes/dashboard/supervisor'
 import { Route as DashboardTeacherRouteImport } from './routes/dashboard/teacher'
 import { Route as DashboardUsersRouteImport } from './routes/dashboard/users'
+import { Route as DashboardGraduationsIndexRouteImport } from './routes/dashboard/graduations/index'
+import { Route as DashboardGraduationsGraduationIdRouteImport } from './routes/dashboard/graduations/$graduationId'
 import { Route as DashboardProjectsIndexRouteImport } from './routes/dashboard/projects/index'
 import { Route as DashboardProjectsProjectIdRouteImport } from './routes/dashboard/projects/$projectId'
 
@@ -122,6 +124,18 @@ const DashboardUsersRoute = DashboardUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardGraduationsIndexRoute =
+  DashboardGraduationsIndexRouteImport.update({
+    id: '/graduations/',
+    path: '/graduations/',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardGraduationsGraduationIdRoute =
+  DashboardGraduationsGraduationIdRouteImport.update({
+    id: '/graduations/$graduationId',
+    path: '/graduations/$graduationId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardProjectsIndexRoute = DashboardProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -153,7 +167,9 @@ export interface FileRoutesByFullPath {
   '/dashboard/teacher': typeof DashboardTeacherRoute
   '/dashboard/users': typeof DashboardUsersRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/dashboard/graduations/$graduationId': typeof DashboardGraduationsGraduationIdRoute
   '/dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRoute
+  '/dashboard/graduations/': typeof DashboardGraduationsIndexRoute
   '/dashboard/projects/': typeof DashboardProjectsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -174,7 +190,9 @@ export interface FileRoutesByTo {
   '/dashboard/teacher': typeof DashboardTeacherRoute
   '/dashboard/users': typeof DashboardUsersRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/dashboard/graduations/$graduationId': typeof DashboardGraduationsGraduationIdRoute
   '/dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRoute
+  '/dashboard/graduations': typeof DashboardGraduationsIndexRoute
   '/dashboard/projects': typeof DashboardProjectsIndexRoute
 }
 export interface FileRoutesById {
@@ -197,7 +215,9 @@ export interface FileRoutesById {
   '/dashboard/teacher': typeof DashboardTeacherRoute
   '/dashboard/users': typeof DashboardUsersRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/dashboard/graduations/$graduationId': typeof DashboardGraduationsGraduationIdRoute
   '/dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRoute
+  '/dashboard/graduations/': typeof DashboardGraduationsIndexRoute
   '/dashboard/projects/': typeof DashboardProjectsIndexRoute
 }
 export interface FileRouteTypes {
@@ -221,7 +241,9 @@ export interface FileRouteTypes {
     | '/dashboard/teacher'
     | '/dashboard/users'
     | '/dashboard/'
+    | '/dashboard/graduations/$graduationId'
     | '/dashboard/projects/$projectId'
+    | '/dashboard/graduations/'
     | '/dashboard/projects/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -242,7 +264,9 @@ export interface FileRouteTypes {
     | '/dashboard/teacher'
     | '/dashboard/users'
     | '/dashboard'
+    | '/dashboard/graduations/$graduationId'
     | '/dashboard/projects/$projectId'
+    | '/dashboard/graduations'
     | '/dashboard/projects'
   id:
     | '__root__'
@@ -264,7 +288,9 @@ export interface FileRouteTypes {
     | '/dashboard/teacher'
     | '/dashboard/users'
     | '/dashboard/'
+    | '/dashboard/graduations/$graduationId'
     | '/dashboard/projects/$projectId'
+    | '/dashboard/graduations/'
     | '/dashboard/projects/'
   fileRoutesById: FileRoutesById
 }
@@ -402,6 +428,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardUsersRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/graduations/': {
+      id: '/dashboard/graduations/'
+      path: '/graduations'
+      fullPath: '/dashboard/graduations/'
+      preLoaderRoute: typeof DashboardGraduationsIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/graduations/$graduationId': {
+      id: '/dashboard/graduations/$graduationId'
+      path: '/graduations/$graduationId'
+      fullPath: '/dashboard/graduations/$graduationId'
+      preLoaderRoute: typeof DashboardGraduationsGraduationIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/projects/': {
       id: '/dashboard/projects/'
       path: '/projects'
@@ -435,7 +475,9 @@ interface DashboardRouteChildren {
   DashboardTeacherRoute: typeof DashboardTeacherRoute
   DashboardUsersRoute: typeof DashboardUsersRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardGraduationsGraduationIdRoute: typeof DashboardGraduationsGraduationIdRoute
   DashboardProjectsProjectIdRoute: typeof DashboardProjectsProjectIdRoute
+  DashboardGraduationsIndexRoute: typeof DashboardGraduationsIndexRoute
   DashboardProjectsIndexRoute: typeof DashboardProjectsIndexRoute
 }
 
@@ -455,7 +497,9 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardTeacherRoute: DashboardTeacherRoute,
   DashboardUsersRoute: DashboardUsersRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardGraduationsGraduationIdRoute: DashboardGraduationsGraduationIdRoute,
   DashboardProjectsProjectIdRoute: DashboardProjectsProjectIdRoute,
+  DashboardGraduationsIndexRoute: DashboardGraduationsIndexRoute,
   DashboardProjectsIndexRoute: DashboardProjectsIndexRoute,
 }
 
