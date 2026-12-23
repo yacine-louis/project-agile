@@ -185,3 +185,47 @@ UI: `/dashboard/assignments` (responsable), `/dashboard/application-reviews`
 (teacher/supervisor).
 
 Tests: `src/assignments/assignments.service.test.ts`.
+
+---
+
+# Features — Module 4 (Suivi et encadrement des PFE)
+
+All UI text is in French. Module 4 builds on top of Module 3 assignments
+(`projectId === assignments.id`) and reuses the Module 1 permissions matrix
+(`projects:readOwn`, `projects:readSupervised`, `projects:readAll`,
+`progress:updateOwn`, `milestones:manageSupervised`, `documents:uploadOwn`,
+`documents:reviewSupervised`, `meetings:requestOwn`,
+`meetings:manageSupervised`, `comments:createSupervised`,
+`comments:addressOwn`).
+
+## Suivi de l'avancement
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Accessible projects are scoped by role/ownership. | `listProjectsFn` / `getProjectFn` enforce `canAccessProject` (team members, assigned supervisor, or `responsable`). |
+| Milestones and deadlines can be managed by supervisor/manager. | `createMilestoneFn`, `updateMilestoneFn`, `deleteMilestoneFn` (`milestones:manageSupervised` + `canSuperviseProject`); max 30 milestones per project. |
+| Progress state and percentage are tracked automatically. | `computeProgress()` derives `progressPercent`, `overdueMilestoneCount`, `nextDeadline` and `state` (`not_started` / `in_progress` / `completed` / `at_risk`). |
+| Students and supervisors can update milestone status. | `updateMilestoneStatusFn` (`progress:updateOwn` for team members, `milestones:manageSupervised` for supervisor/manager). |
+
+## Gestion documentaire et validation des livrables
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Teams upload versioned intermediate deliverables. | `uploadDocumentFn` (`POST`, `FormData`, `documents:uploadOwn` + `isProjectMember`); immutable version incremented per `(assignment_id, deliverable_type)` with unique DB index. |
+| Files are validated and stored safely. | Allow-listed extensions, 5 MB cap, size match check, path-traversal protection and local storage under `UPLOAD_DIR` (default `./uploads`). |
+| Versions can be downloaded by authorised project participants. | `downloadDocumentFn` (`GET`, `canAccessProject`) returns base64 bytes converted to a `Blob` in the browser. |
+| Supervisors accept or request revision on each version. | `reviewDocumentFn` (`documents:reviewSupervised` + `canSuperviseProject`); a non-empty comment is required for `revision_requested`; one decision per version. |
+
+## Interactions (rendez-vous et commentaires)
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Teams request meetings with their supervisor. | `requestMeetingFn` (`meetings:requestOwn` + `isProjectMember`); proposed UTC datetime must be in the future. |
+| Supervisors accept/decline and complete meetings. | `decideMeetingFn` (`accepted` / `declined` with optional note) and `completeMeetingFn` (`accepted` → `completed`). |
+| Supervisors post feedback and teams track acknowledgement. | `createCommentFn` (general or linked to a deliverable version) and `addressCommentFn` (one-way `addressed = true` by team members). |
+
+UI: `/dashboard/projects` (`src/routes/dashboard/projects/index.tsx`),
+`/dashboard/projects/$projectId` (`src/routes/dashboard/projects/$projectId.tsx`).
+
+Tests: `src/projects/projects.service.test.ts` (11 tests). Full details and
+Modules 5–6 handoff notes: [module4-report.md](./module4-report.md).

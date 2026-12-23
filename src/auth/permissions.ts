@@ -49,8 +49,13 @@ export const PERMISSIONS = [
   { id: "projects:readOwn", module: "Suivi des PFE", label: "Consulter le PFE de son équipe" },
   { id: "projects:readSupervised", module: "Suivi des PFE", label: "Consulter les PFE dont on est encadrant" },
   { id: "progress:updateOwn", module: "Suivi des PFE", label: "Mettre à jour l'avancement de son PFE" },
+  { id: "milestones:manageSupervised", module: "Suivi des PFE", label: "Définir les jalons et échéances des PFE encadrés" },
   { id: "documents:uploadOwn", module: "Suivi des PFE", label: "Déposer des livrables intermédiaires (son PFE)" },
-  { id: "documents:reviewSupervised", module: "Suivi des PFE", label: "Commenter / valider les livrables encadrés" },
+  { id: "documents:reviewSupervised", module: "Suivi des PFE", label: "Valider ou demander la révision des livrables encadrés" },
+  { id: "meetings:requestOwn", module: "Suivi des PFE", label: "Demander un rendez-vous avec son encadrant" },
+  { id: "meetings:manageSupervised", module: "Suivi des PFE", label: "Accepter ou refuser les demandes de rendez-vous (encadrant)" },
+  { id: "comments:createSupervised", module: "Suivi des PFE", label: "Publier des commentaires et retours sur les PFE encadrés" },
+  { id: "comments:addressOwn", module: "Suivi des PFE", label: "Marquer les retours de l'encadrant comme pris en compte" },
   // Module 5 — Gestion des soutenances
   { id: "defenses:submitFinalOwn", module: "Soutenances", label: "Déposer le dossier final de soutenance (son PFE)" },
   { id: "defenses:manage", module: "Soutenances", label: "Planifier dates, salles et jurys (admin)" },
@@ -92,6 +97,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "projects:readOwn",
     "progress:updateOwn",
     "documents:uploadOwn",
+    "meetings:requestOwn",
+    "comments:addressOwn",
     "defenses:submitFinalOwn",
     "notifications:readOwn",
   ],
@@ -115,7 +122,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "subjects:deleteOwn",
     "applications:reviewOwnSubject",
     "projects:readSupervised",
+    "milestones:manageSupervised",
     "documents:reviewSupervised",
+    "meetings:manageSupervised",
+    "comments:createSupervised",
     "defenses:evaluate",
     "statistics:readSupervised",
     "notifications:readOwn",
@@ -134,6 +144,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "subjects:publish",
     "assignments:manage",
     "projects:readAll",
+    "milestones:manageSupervised",
+    "documents:reviewSupervised",
+    "meetings:manageSupervised",
+    "comments:createSupervised",
     "defenses:manage",
     "defenses:publishResults",
     "notifications:readOwn",
@@ -194,4 +208,28 @@ export function canAccessProject(
     return true;
   }
   return false;
+}
+
+/**
+ * Ownership rule for Module 4 supervisor actions (milestones, document
+ * validation, meeting decisions, feedback): the assigned supervisor and the
+ * PFE manager (global read) may act, no other teacher/supervisor.
+ */
+export function canSuperviseProject(
+  user: PermissionSubject,
+  project: { supervisorId: string | null },
+): boolean {
+  if (hasPermission(user.role, "projects:readAll")) return true;
+  return (
+    hasPermission(user.role, "projects:readSupervised") &&
+    project.supervisorId === user.id
+  );
+}
+
+/** Ownership rule for Module 4 student actions on their own team's project. */
+export function isProjectMember(
+  user: PermissionSubject,
+  memberIds: readonly string[],
+): boolean {
+  return hasPermission(user.role, "projects:readOwn") && memberIds.includes(user.id);
 }

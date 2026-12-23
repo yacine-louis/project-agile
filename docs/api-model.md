@@ -263,3 +263,44 @@ autre sujet…”, “Ce sujet n'a plus de place disponible.”). Authorisation
 failures throw `UnauthorizedError` (401) / `ForbiddenError` (403) from
 `src/auth/authorize.server.ts`. Input validation failures are rejected by the
 valibot validator before the handler runs.
+
+---
+
+# API Model — Module 4 (Suivi et encadrement des PFE)
+
+Defined in `src/projects/projects.functions.ts` with Valibot strict schemas in
+`src/projects/projects.schemas.ts` and service implementations in
+`src/projects/projects.service.server.ts`.
+
+## Endpoints (`src/projects/projects.functions.ts`)
+
+| Server function | HTTP | Permission / ownership guard | Input schema | Output |
+| --- | --- | --- | --- | --- |
+| `listProjectsFn` | `GET` | `projects:readOwn` \| `projects:readSupervised` \| `projects:readAll` | — | `ProjectSummaryDTO[]` |
+| `getProjectFn` | `GET` | `canAccessProject` | `projectIdSchema` | `ProjectDetailDTO` |
+| `createMilestoneFn` | `POST` | `milestones:manageSupervised` + `canSuperviseProject` | `createMilestoneSchema` | `ProjectMutationResult<MilestoneDTO>` |
+| `updateMilestoneFn` | `POST` | `milestones:manageSupervised` + `canSuperviseProject` | `updateMilestoneSchema` | `ProjectMutationResult<MilestoneDTO>` |
+| `updateMilestoneStatusFn` | `POST` | `progress:updateOwn` (member) \| `milestones:manageSupervised` (supervisor/manager) | `updateMilestoneStatusSchema` | `ProjectMutationResult<MilestoneDTO>` |
+| `deleteMilestoneFn` | `POST` | `milestones:manageSupervised` + `canSuperviseProject` | `deleteMilestoneSchema` | `ProjectMutationResult<{ id: string }>` |
+| `uploadDocumentFn` | `POST` | `documents:uploadOwn` + `isProjectMember` | `FormData` + `uploadDocumentMetaSchema` | `ProjectMutationResult<ProjectDocumentDTO>` |
+| `reviewDocumentFn` | `POST` | `documents:reviewSupervised` + `canSuperviseProject` | `reviewDocumentSchema` | `ProjectMutationResult<ProjectDocumentDTO>` |
+| `downloadDocumentFn` | `GET` | `canAccessProject` | `documentIdSchema` | `DownloadableDocumentDTO \| null` |
+| `requestMeetingFn` | `POST` | `meetings:requestOwn` + `isProjectMember` | `requestMeetingSchema` | `ProjectMutationResult<ProjectMeetingDTO>` |
+| `decideMeetingFn` | `POST` | `meetings:manageSupervised` + `canSuperviseProject` | `decideMeetingSchema` | `ProjectMutationResult<ProjectMeetingDTO>` |
+| `completeMeetingFn` | `POST` | `meetings:manageSupervised` + `canSuperviseProject` | `completeMeetingSchema` | `ProjectMutationResult<ProjectMeetingDTO>` |
+| `createCommentFn` | `POST` | `comments:createSupervised` + `canSuperviseProject` | `createCommentSchema` | `ProjectMutationResult<ProjectCommentDTO>` |
+| `addressCommentFn` | `POST` | `comments:addressOwn` + `isProjectMember` | `addressCommentSchema` | `ProjectMutationResult<ProjectCommentDTO>` |
+
+## Notes
+
+* `uploadDocumentFn` expects a `FormData` payload with `projectId`,
+  `deliverableType`, `title`, optional `milestoneId`, and `file` (`File`, max
+  5 MB, allow-listed extensions).
+* `proposedAt` uses `YYYY-MM-DDTHH:mm` (interpreted as UTC); `dueDate` uses
+  `YYYY-MM-DD` (end of UTC day).
+* `reviewDocumentFn` requires a non-empty `comment` when
+  `decision === "revision_requested"`.
+* Client routes: `/dashboard/projects` (`src/routes/dashboard/projects/index.tsx`)
+  and `/dashboard/projects/$projectId`
+  (`src/routes/dashboard/projects/$projectId.tsx`), guarded by
+  `requireAnyPermissionRoute`.

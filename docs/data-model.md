@@ -168,3 +168,44 @@ catalogue automatically.
 
 The migration only issues `CREATE TABLE` / `CREATE INDEX` statements. Existing
 `users`, `sessions` and `subjects` rows and relationships are untouched.
+
+---
+
+# Data Model — Module 4 (Suivi et encadrement des PFE)
+
+Source of truth: `src/db/schema.ts`. Migration:
+`drizzle/migrations/20261222153000_silent_horizon/migration.sql`
+(additive only — existing tables and rows are untouched). A "project" is a
+Module 3 `assignments` row (`projectId === assignments.id`).
+
+## Entity–Relationship diagram
+
+```mermaid
+erDiagram
+    ASSIGNMENTS ||--o{ PROJECT_MILESTONES : "tracks"
+    ASSIGNMENTS ||--o{ PROJECT_DOCUMENTS : "stores versions"
+    PROJECT_MILESTONES |o--o{ PROJECT_DOCUMENTS : "groups"
+    ASSIGNMENTS ||--o{ PROJECT_MEETINGS : "schedules"
+    ASSIGNMENTS ||--o{ PROJECT_COMMENTS : "collects"
+    PROJECT_DOCUMENTS |o--o{ PROJECT_COMMENTS : "referenced by"
+```
+
+## Tables added
+
+| Table | Columns | Constraints / indexes |
+| --- | --- | --- |
+| `project_milestones` | `id` PK, `assignment_id` → `assignments.id` (cascade), `title`, `description`, `due_at`, `status` (`not_started` \| `in_progress` \| `completed`), `position`, `created_by` → `users.id`, `created_at`, `updated_at` | index `project_milestones_assignment_idx (assignment_id)` |
+| `project_documents` | `id` PK, `assignment_id` → `assignments.id` (cascade), `milestone_id` → `project_milestones.id` (set null), `deliverable_type` (`report` \| `technical` \| `presentation` \| `other`), `title`, `version`, `file_name`, `mime_type`, `file_size`, `storage_key`, `uploaded_by` → `users.id`, `created_at`, `review_status` (`pending` \| `accepted` \| `revision_requested`), `reviewed_by` → `users.id` (set null), `reviewed_at`, `review_comment` | UNIQUE `project_documents_version_unique (assignment_id, deliverable_type, version)`, index `project_documents_assignment_idx (assignment_id)` |
+| `project_meetings` | `id` PK, `assignment_id` → `assignments.id` (cascade), `requested_by` → `users.id`, `requested_at`, `proposed_at`, `agenda`, `location`, `status` (`pending` \| `accepted` \| `declined` \| `completed`), `decided_by` → `users.id` (set null), `decided_at`, `response_note` | index `project_meetings_assignment_idx (assignment_id)` |
+| `project_comments` | `id` PK, `assignment_id` → `assignments.id` (cascade), `author_id` → `users.id`, `document_id` → `project_documents.id` (set null), `body`, `addressed` (boolean), `addressed_by_id` → `users.id` (set null), `addressed_at`, `created_at` | index `project_comments_assignment_idx (assignment_id)` |
+
+## Storage & invariants
+
+* Deliverable bytes are stored on disk under `UPLOAD_DIR` (default `./uploads`,
+  relative key `<assignmentId>/<documentId>-<sanitizedFileName>`).
+* Each upload is immutable; version numbers increment per
+  `(assignment_id, deliverable_type)`.
+* Deleting a milestone sets `project_documents.milestone_id = NULL` so document
+  history is preserved.
+* Review decisions (`accepted` / `revision_requested`) and comment
+  acknowledgements (`addressed = true`) are one-way per record.

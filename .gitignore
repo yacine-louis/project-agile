@@ -12,7 +12,8 @@ yarn.lock
 /dist
 /api/
 /server/build
-/public/build# Sentry Config File
+/public/build
+# Sentry Config File
 .env.sentry-build-plugin
 /test-results/
 /playwright-report/
@@ -21,3 +22,4 @@ yarn.lock
 .tanstack
 
 *.db
+uploads/

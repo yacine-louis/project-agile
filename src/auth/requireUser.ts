@@ -48,3 +48,18 @@ export async function requirePermissionRoute(
   }
   return user;
 }
+
+/**
+ * Same as `requirePermissionRoute`, but allows any of the listed permissions
+ * (e.g. Module 4 project pages open to students, supervisors and managers).
+ */
+export async function requireAnyPermissionRoute(
+  currentPath: string,
+  permissions: readonly Permission[],
+): Promise<PublicUser> {
+  const user = await requireUser(currentPath);
+  if (!permissions.some((permission) => hasPermission(user.role, permission))) {
+    throw redirect({ to: dashboardForRole(user.role) });
+  }
+  return user;
+}

@@ -10,6 +10,12 @@ import { ROLES } from "../auth/roles";
 import { SUBJECT_STATUSES } from "../subjects/subject.constants";
 import { TEAM_INVITATION_STATUSES, TEAM_MEMBER_ROLES } from "../teams/team.constants";
 import { APPLICATION_STATUSES } from "../applications/application.constants";
+import {
+  DELIVERABLE_TYPES,
+  DOCUMENT_REVIEW_STATUSES,
+  MEETING_STATUSES,
+  MILESTONE_STATUSES,
+} from "../projects/project.constants";
 
 export const users = sqliteTable("users", {
   id: text("id")
@@ -274,6 +280,158 @@ export const assignments = sqliteTable(
   (table) => [index("assignments_subject_idx").on(table.subjectId)],
 );
 
+/**
+ * Module 4 — jalons et échéances d'un PFE (un PFE = une affectation).
+ * `position` keeps a stable display order; `due_at` is the milestone deadline.
+ */
+export const projectMilestones = sqliteTable(
+  "project_milestones",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    dueAt: integer("due_at", { mode: "timestamp_ms" }).notNull(),
+    status: text("status", { enum: MILESTONE_STATUSES })
+      .notNull()
+      .default("not_started"),
+    position: integer("position").notNull().default(0),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("project_milestones_assignment_idx").on(table.assignmentId)],
+);
+
+/**
+ * Module 4 — versions intermédiaires des livrables.
+ *
+ * Each upload creates a new immutable row with an incremented `version` for
+ * (`assignment_id`, `deliverable_type`). Binary bytes live on disk under
+ * `UPLOAD_DIR`; `storage_key` is the relative file name. Review state
+ * (`pending` → `accepted` / `revision_requested`) is attached to a version so
+ * the full history remains available to the team and the supervisor.
+ */
+export const projectDocuments = sqliteTable(
+  "project_documents",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    milestoneId: text("milestone_id").references(() => projectMilestones.id, {
+      onDelete: "set null",
+    }),
+    deliverableType: text("deliverable_type", { enum: DELIVERABLE_TYPES })
+      .notNull(),
+    title: text("title").notNull(),
+    version: integer("version").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    fileSize: integer("file_size").notNull(),
+    storageKey: text("storage_key").notNull(),
+    uploadedBy: text("uploaded_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    reviewStatus: text("review_status", { enum: DOCUMENT_REVIEW_STATUSES })
+      .notNull()
+      .default("pending"),
+    reviewedBy: text("reviewed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
+    reviewComment: text("review_comment"),
+  },
+  (table) => [
+    uniqueIndex("project_documents_version_unique").on(
+      table.assignmentId,
+      table.deliverableType,
+      table.version,
+    ),
+    index("project_documents_assignment_idx").on(table.assignmentId),
+  ],
+);
+
+/** Module 4 — demandes de rendez-vous entre l'équipe et l'encadrant. */
+export const projectMeetings = sqliteTable(
+  "project_meetings",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    requestedAt: integer("requested_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    proposedAt: integer("proposed_at", { mode: "timestamp_ms" }).notNull(),
+    agenda: text("agenda").notNull(),
+    location: text("location").notNull().default(""),
+    status: text("status", { enum: MEETING_STATUSES })
+      .notNull()
+      .default("pending"),
+    decidedBy: text("decided_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
+    responseNote: text("response_note"),
+  },
+  (table) => [index("project_meetings_assignment_idx").on(table.assignmentId)],
+);
+
+/**
+ * Module 4 — commentaires de l'encadrant (généraux ou liés à une version de
+ * livrable) et suivi de leur prise en compte par l'équipe.
+ */
+export const projectComments = sqliteTable(
+  "project_comments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    documentId: text("document_id").references(() => projectDocuments.id, {
+      onDelete: "set null",
+    }),
+    body: text("body").notNull(),
+    addressed: integer("addressed", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    addressedById: text("addressed_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    addressedAt: integer("addressed_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("project_comments_assignment_idx").on(table.assignmentId)],
+);
+
 export const relations = defineRelations({
   users,
   sessions,
@@ -283,4 +441,8 @@ export const relations = defineRelations({
   teamInvitations,
   applications,
   assignments,
+  projectMilestones,
+  projectDocuments,
+  projectMeetings,
+  projectComments,
 });

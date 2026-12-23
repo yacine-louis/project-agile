@@ -4,28 +4,24 @@ Context for AI agents picking up this project. Read this before making changes.
 
 ## What this is
 
-A reusable **project template** (TanStack Start scaffold), meant to be copied
-and renamed for a new project. It is intentionally generic: no project-specific
-name, branding, or domain logic anywhere (the `package.json` name is the
-placeholder `tanstack-start-template`). The app currently has one placeholder
-route rendering the string `"data"`. Nothing else is built yet: no UI
-components, no DB tables, no server functions, no tests. Treat everything
-below as the intended stack/conventions, not finished features.
+**UniPFE** is a PFE (final-year project) management application built with
+TanStack Start. It implements Modules 1–4: authentication and role-based access,
+subject proposals, teams/applications/assignments, and project monitoring with
+milestones, versioned deliverables, meetings, and comments. Modules 5–6 are
+future work; see `docs/README.md` and `docs/module4-report.md` for the current
+feature map and handoff notes.
 
-## Using this template (instantiating a new project)
+This file describes the current implementation and development conventions.
+Keep it accurate when the stack or implemented modules change.
 
-1. Copy this repo; drop `.git` and re-init if you want a fresh history.
-2. Rename: set `name` (and `description`/`author`) in `package.json` to the
-   new project. Reconcile the license fields — `package.json` says `ISC`
-   while `LICENSE` is MIT (see Gotchas).
-3. `pnpm install`, create `.env` with `DATABASE_URL=./dev.db` (see
-   Environment variables), then `pnpm dev` and confirm it serves on :3000.
-4. Replace the placeholders: the `"data"` route in `src/routes/index.tsx`,
-   `public/favicon.ico`, `src/assets/icons/logo.svg`, and add a page
-   `<title>`/meta in `src/routes/__root.tsx` (none exists yet).
-5. Build features following the conventions below; keep project-specific
-   choices in the new project's copy of this file, and update this file when
-   the stack or conventions change (agents: keep it truthful, not aspirational).
+## Development setup
+
+1. Install dependencies with `pnpm install` (pnpm 12.18.0).
+2. Copy `.env.example` to `.env`; set `DATABASE_URL` to a local SQLite file
+   path, for example `./dev.db`.
+3. Run `pnpm dev` on port 3000, `pnpm test`, or `pnpm build` as needed.
+4. Treat database records and uploaded documents as local data. Do not commit
+   them; keep migrations, seed scripts, source tests, and documentation.
 
 ## Stack
 
@@ -36,8 +32,8 @@ below as the intended stack/conventions, not finished features.
 | Language | **TypeScript** (`strict`, ES2024, `moduleResolution: "Bundler"`, `jsx: "react-jsx"`) | `allowImportingTsExtensions` is on. Path alias: `~/` → `./src/`. |
 | Framework | **TanStack Start 1.169** (SSR) on **TanStack Router 1.170** | File-based routing in `src/routes/`. React plugin must come **after** the Start plugin in `vite.config.ts`. |
 | UI | **React 19.3**, **Tailwind CSS 4** (CSS-first, `@tailwindcss/vite`), **tw-animate-css** | No `tailwind.config.js` — theme lives in `src/styles/app.css`. |
-| Components | **shadcn** (style `base-vega`, `rsc: false`, `rtl: true`) on **Base UI** (`@base-ui/react`, not Radix) | Config in `components.json`. Aliases: `~/components`, `~/components/ui`, `~/lib`, `~/hooks`, `~/lib/utils`. No components installed in `src/components/ui/` yet. Icons: **lucide-react**. Font: Inter Variable (`@fontsource-variable/inter`). |
-| DB | **Drizzle ORM 1.0.0-rc.5** + **better-sqlite3** (synchronous SQLite) | Schema: `src/db/schema.ts`. Migrations output: `./drizzle/migrations` (not created yet). |
+| Components | **shadcn** (style `base-vega`, `rsc: false`, `rtl: true`) on **Base UI** (`@base-ui/react`, not Radix) | Config in `components.json`. App components are in `src/components/`; shared UI primitives can go in `src/components/ui/`. Icons: **lucide-react**. Font: Inter Variable (`@fontsource-variable/inter`). |
+| DB | **Drizzle ORM 1.0.0-rc.5** + **better-sqlite3** (synchronous SQLite) | Schema: `src/db/schema.ts`; committed migrations are in `./drizzle/migrations`. |
 | Validation | **Valibot 1.5** | Used for env schemas (see below). |
 | Utilities | `cn` re-exported from `src/lib/utils.ts`; `class-variance-authority` available | Use `cn()` from `~/lib/utils` for class merging. |
 
@@ -53,8 +49,8 @@ pnpm test         # vitest run (unit tests, co-located *.test.ts; config: vitest
 pnpm test:watch   # vitest watch mode
 
 pnpm db:generate  # drizzle-kit generate
-pnpm db:migrate   # drizzle-kit migrate
-pnpm db:push      # drizzle-kit push (dev shortcut)
+pnpm db:migrate   # migration journal absent; prefer db:push for local DB
+pnpm db:push      # sync the local SQLite schema (development)
 pnpm db:studio    # drizzle-kit studio
 pnpm db:pull      # introspect existing DB into schema
 pnpm db:check     # drizzle-kit check
@@ -62,30 +58,27 @@ pnpm db:up        # drizzle-kit up
 ```
 
 Tests use **Vitest** (`vitest.config.ts`, separate from `vite.config.ts` so
-tests skip the Start/Nitro/env plugins); test files are co-located
-`*.test.ts` under `src/` (Module 1 coverage: auth/RBAC/profile/user-account
-schemas and guards). There is still **no linter or formatter** configured.
-Verify changes with `pnpm test` and `pnpm build` (includes `tsc --noEmit`,
-which also typechecks the test files).
+tests skip the Start/Nitro/env plugins); co-located `*.test.ts` files under
+`src/` cover Modules 1–4, including auth/RBAC, profiles, subjects, teams,
+applications, assignments, and project monitoring. There is still **no linter
+or formatter** configured. Verify changes with `pnpm test` and `pnpm build`
+(includes `tsc --noEmit`, which also typechecks the test files).
 
 ## Environment variables (important)
 
 Env is validated twice; the app will not start with invalid/missing vars.
 
-- Schemas: `src/utils/env.schema.ts` — `serverSchema` (currently only
-  `DATABASE_URL: string`, required) and `clientSchema` (currently empty).
+- Schemas: `src/utils/env.schema.ts` — `serverSchema` requires
+  `DATABASE_URL` and accepts optional `UPLOAD_DIR` (defaults to `./uploads`);
+  `clientSchema` is currently empty.
 - `vite.config.ts` has a custom `validateEnv` Vite plugin that fails fast:
   client vars **must** start with `VITE_`, server vars **must not**.
 - Server code: import `serverEnv` from `~/utils/env.server`. It loads `.env`
   via `process.loadEnvFile()` (Node 21.7+) and **throws if imported from
   client code**. Never import it (or `src/db/client.ts`) into client bundles.
 - Client code: import `clientEnv` from `~/utils/env.client`.
-- There is **no `.env` or `.env.example` in the repo**. Before `pnpm dev`
-  works you must create `.env` with at least:
-
-  ```env
-  DATABASE_URL=./dev.db
-  ```
+- `.env.example` documents the required local setting. Copy it to `.env`
+  before running the app; never commit `.env`.
 
   `DATABASE_URL` is passed straight to `better-sqlite3`, so it is a local
   file path, not a `sqlite://` URL.
@@ -99,30 +92,28 @@ Do not read `process.env` / `import.meta.env` ad hoc elsewhere.
 ```
 src/
   router.tsx            # createRouter({ routeTree, scrollRestoration, defaultNotFoundComponent })
-  server.ts             # TanStack Start server entry (createServerEntry); imports env.server first
+  server.ts             # TanStack Start server entry; imports env.server first
   routeTree.gen.ts      # AUTO-GENERATED by TanStack Router — never edit by hand
-  routes/
-    __root.tsx          # root layout: <html>/<head>, HeadContent, Scripts, devtools, error/notFound boundaries
-    index.tsx           # "/" — placeholder; pattern: createFileRoute("/")({ component, loader }), Route.useLoaderData()
-  components/
-    DefaultCatchBoundary.tsx
-    NotFound.tsx
-    ui/                 # (does not exist yet) shadcn components go here
+  routes/               # landing, login, and role-based dashboard workflows
+  components/           # shared app components and error/not-found boundaries
+  auth/                 # authentication, permissions, and role guards
+  subjects/             # Module 2: subject proposals and catalogue
+  teams/                # Module 3: teams and invitations
+  applications/         # Module 3: applications and review
+  assignments/          # Module 3: allocations and supervisor assignment
+  projects/             # Module 4: milestones, documents, meetings, comments
   db/
-    schema.ts           # Drizzle schema; currently only `relations = defineRelations({})`
-    client.ts           # drizzle + better-sqlite3 singleton (global-cached in dev); enables foreign_keys
+    schema.ts           # Drizzle schema and relations for Modules 1–4
+    client.ts           # drizzle + better-sqlite3 singleton; enables foreign_keys
   lib/utils.ts          # cn() helper
-  styles/app.css        # Tailwind 4 entry: @import "tailwindcss", theme tokens, dark theme
-  utils/
-    env.schema.ts       # Valibot env schemas (source of truth)
-    env.server.ts       # serverEnv (server-only)
-    env.client.ts       # clientEnv
+  styles/app.css        # Tailwind 4 theme and global styles
+  utils/                # Valibot environment schema and env accessors
   assets/icons/logo.svg
 public/favicon.ico
 drizzle.config.ts       # schema ./src/db/schema.ts, out ./drizzle/migrations, dialect sqlite
-vite.config.ts          # plugin order: validateEnv → tailwindcss → tanstackStart → nitro → viteReact
-components.json         # shadcn config
-agent.md                # this file — agent context for the template
+vite.config.ts           # validateEnv → tailwindcss → tanstackStart → nitro → viteReact
+components.json          # shadcn config
+AGENTS.md                # project context and agent conventions
 ```
 
 ## Conventions for agents
@@ -147,22 +138,19 @@ agent.md                # this file — agent context for the template
   or similar); they land in `src/components/ui/`, use Base UI primitives and
   lucide icons. `components.json` has `"rtl": true`.
 - **Imports:** prefer the `~/` alias (`~/components/...`, `~/lib/utils`,
-  `~/db/...`). Relative imports also exist in the scaffold — match the
-  neighbouring file's style.
+  `~/db/...`). Match the neighbouring file's style where relative imports exist.
 - **Type safety:** `strict` mode, build runs `tsc --noEmit`. Keep it green.
-- **Scope discipline:** this is a reusable template — prefer the smallest
-  change that satisfies the task; don't add test/lint setups, extra tooling,
-  or features that weren't asked for, and don't bake project-specific
-  names/branding/domain assumptions into the template itself.
+- **Scope discipline:** prefer the smallest change that satisfies the task;
+  don't add test/lint setups, extra tooling, or features that weren't asked for.
 
 ## Gotchas
 
 - Several deps are **RC versions** (Drizzle 1.0.0-rc.5, Nitro 3 RC, TypeScript
   via the native/`typescript6` aliases in `package.json`). APIs may differ
-  from stable docs — check `node_modules` types before assuming behavior.
+  from stable docs — check installed types before assuming behavior.
 - `pnpm build` = `vite build && tsc --noEmit`; a type error fails the build.
-- `.env`, `.output/`, `.tanstack/`, `*.db` are gitignored. Migrations under
-  `drizzle/` are not — commit them.
+- `.env`, `.output/`, `.tanstack/`, `*.db`, and `uploads/` are gitignored.
+  Migrations under `drizzle/` are not — commit them.
 - `cn` comes from the standalone `cn` package, re-exported at `~/lib/utils`.
-- License mismatch in the template as shipped: `package.json` says `"license":
-  "ISC"` but the `LICENSE` file is MIT — pick one when instantiating.
+- There is a license mismatch: `package.json` says `"license": "ISC"` while
+  the `LICENSE` file is MIT. Reconcile this before publishing.
