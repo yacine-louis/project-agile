@@ -54,7 +54,9 @@ import {
   checkEvaluationSubmission,
   checkFinalDossier,
   checkJuryComposition,
+  checkPublication,
   checkScheduleSlot,
+  computeGraduationResult,
   findScheduleConflicts,
   parseGraduationAtUtc,
   type GraduationConflict,
@@ -63,6 +65,7 @@ import {
 import type {
   DownloadGraduationDocumentInput,
   GraduationIdInput,
+  PublishGraduationResultsInput,
   ScheduleGraduationInput,
   SubmitEvaluationInput,
   SubmitFinalDossierInput,
@@ -225,6 +228,8 @@ async function requireGraduationContext(
 function capabilitiesFor(
   actor: PublicUser,
   ctx: GraduationContext,
+  evaluationCount: number,
+  juryCount: number,
 ): GraduationCapabilities {
   const { graduation } = ctx;
   const member = isProjectMember(actor, ctx.memberIds);
@@ -251,22 +256,19 @@ function capabilitiesFor(
       graduation.status === "scheduled",
     canPublishResults:
       hasPermission(actor.role, "defenses:publishResults") &&
-      graduation.status === "scheduled",
+      graduation.status === "scheduled" &&
+      juryCount > 0 &&
+      evaluationCount >= juryCount,
   };
 }
 
-function buildSummarySync(tx: Tx, ctx: GraduationContext): GraduationSummaryDTO {
+function buildSummarySync(
+  tx: Tx,
+  ctx: GraduationContext,
+  juryCount: number,
+  evaluationCount: number,
+): GraduationSummaryDTO {
   const { graduation, row } = ctx;
-  const juryCount = tx
-    .select({ id: graduationJuryMembers.id })
-    .from(graduationJuryMembers)
-    .where(eq(graduationJuryMembers.graduationId, graduation.id))
-    .all().length;
-  const evaluationCount = tx
-    .select({ id: graduationEvaluations.id })
-    .from(graduationEvaluations)
-    .where(eq(graduationEvaluations.graduationId, graduation.id))
-    .all().length;
   const supervisor = row.supervisorId
     ? ctx.peopleById.get(row.supervisorId)
     : undefined;
@@ -466,18 +468,24 @@ function buildDetailSync(
 ): GraduationDetailDTO {
   const candidateDocuments = candidateDocumentsSync(tx, ctx.row.id);
   const jury = buildJurySync(tx, ctx);
+  const evaluations = buildEvaluationsSync(tx, actor, ctx, jury);
+  const evaluationCount = tx
+    .select({ id: graduationEvaluations.id })
+    .from(graduationEvaluations)
+    .where(eq(graduationEvaluations.graduationId, ctx.graduation.id))
+    .all().length;
   const published = ctx.graduation.status === "published";
   const publishedByName = published && ctx.graduation.publishedBy
     ? (ctx.peopleById.get(ctx.graduation.publishedBy)?.name ?? null)
     : null;
   return {
-    summary: buildSummarySync(tx, ctx),
-    capabilities: capabilitiesFor(actor, ctx),
+    summary: buildSummarySync(tx, ctx, jury.length, evaluationCount),
+    capabilities: capabilitiesFor(actor, ctx, evaluationCount, jury.length),
     dossier: buildDossierSync(tx, ctx, candidateDocuments),
     candidateDocuments,
     jury,
     juryCandidates: buildJuryCandidatesSync(tx, actor),
-    evaluations: buildEvaluationsSync(tx, actor, ctx, jury),
+    evaluations,
     deliberation: published ? ctx.graduation.deliberation : null,
     publishedByName,
   };
@@ -552,14 +560,25 @@ export async function listGraduations(
         continue;
       }
       const graduation = getOrCreateGraduationSync(tx, row.id);
+      const juryCount = juryUserIds.length;
+      const evaluationCount = tx
+        .select({ id: graduationEvaluations.id })
+        .from(graduationEvaluations)
+        .where(eq(graduationEvaluations.graduationId, graduation.id))
+        .all().length;
       result.push(
-        buildSummarySync(tx, {
-          row,
-          memberIds,
-          peopleById,
-          graduation,
-          juryUserIds,
-        }),
+        buildSummarySync(
+          tx,
+          {
+            row,
+            memberIds,
+            peopleById,
+            graduation,
+            juryUserIds,
+          },
+          juryCount,
+          evaluationCount,
+        ),
       );
     }
     return result;
@@ -953,6 +972,67 @@ export async function unscheduleGraduation(
         graduation: updated,
         juryUserIds: [],
       }),
+    };
+  });
+}
+
+/**
+ * PFE manager publishes the deliberation and final result once every jury
+ * member has evaluated. The average /20 and admission decision are computed
+ * server-side and become visible to all authorized actors.
+ */
+export async function publishGraduationResults(
+  db: DB,
+  actor: PublicUser | null,
+  input: PublishGraduationResultsInput,
+): Promise<GraduationMutationResult<GraduationDetailDTO>> {
+  const user = assertPermission(actor, "defenses:publishResults");
+  const ctx = await requireGraduationContext(db, actor, input.graduationId);
+
+  return db.transaction((tx): GraduationMutationResult<GraduationDetailDTO> => {
+    const juryCount = tx
+      .select({ id: graduationJuryMembers.id })
+      .from(graduationJuryMembers)
+      .where(eq(graduationJuryMembers.graduationId, ctx.graduation.id))
+      .all().length;
+    const evaluations = tx
+      .select({ score: graduationEvaluations.score })
+      .from(graduationEvaluations)
+      .where(eq(graduationEvaluations.graduationId, ctx.graduation.id))
+      .all();
+    const verdict = checkPublication(
+      ctx.graduation.status,
+      evaluations.length,
+      juryCount,
+      input.deliberation,
+    );
+    if (!verdict.ok) return verdict;
+
+    const computed = computeGraduationResult(
+      evaluations.map((evaluation) => evaluation.score),
+      input.deliberation,
+    );
+    if (!computed.ok) return computed;
+
+    const now = new Date();
+    const [updated] = tx
+      .update(graduations)
+      .set({
+        status: "published",
+        deliberation: input.deliberation,
+        finalGrade: computed.data.averageScore,
+        result: computed.data.result,
+        publishedBy: user.id,
+        publishedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(graduations.id, ctx.graduation.id))
+      .returning()
+      .all();
+
+    return {
+      ok: true,
+      data: buildDetailSync(tx, user, { ...ctx, graduation: updated }),
     };
   });
 }

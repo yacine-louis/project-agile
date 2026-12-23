@@ -28,6 +28,7 @@ import {
   downloadGraduationDocument,
   getGraduationDetail,
   listGraduations,
+  publishGraduationResults,
   scheduleGraduation,
   submitEvaluation,
   submitFinalDossier,
@@ -856,5 +857,129 @@ describe("Module 5 — graduation dossier service", () => {
     expect(
       await unscheduleGraduation(db, manager, { graduationId }),
     ).toMatchObject({ ok: false, error: expect.stringContaining("évaluations") });
+  });
+
+  it("publishes results after all jury evaluations and exposes them", async () => {
+    const graduationId = await prepareScheduled();
+
+    // RBAC / preconditions.
+    await expect(
+      publishGraduationResults(db, null, {
+        graduationId,
+        deliberation: "Décision du jury.",
+      }),
+    ).rejects.toThrow(UnauthorizedError);
+    for (const actor of [alice, supervisor, teacher]) {
+      await expect(
+        publishGraduationResults(db, actor, {
+          graduationId,
+          deliberation: "Décision du jury.",
+        }),
+      ).rejects.toThrow(ForbiddenError);
+    }
+    expect(
+      await publishGraduationResults(db, manager, {
+        graduationId,
+        deliberation: "Décision du jury.",
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("évaluation") });
+
+    // Only 2/3 evaluations submitted (all jury members must evaluate).
+    // Default jury: manager president, supervisor supervisor, teacher examiner.
+    // Manager role has no defenses:evaluate permission, so use a teacher president
+    // for this test by rescheduling with evaluatable jury members.
+    const teacherPresident = await makeUser(
+      "teacher",
+      "teacher-president",
+      "Nadia Présidente",
+    );
+    const rescheduled = await scheduleGraduation(
+      db,
+      manager,
+      scheduleInput(graduationId, {
+        jury: [
+          { userId: teacherPresident.id, role: "president" },
+          { userId: supervisor.id, role: "supervisor" },
+          { userId: teacher.id, role: "examiner" },
+        ],
+      }),
+    );
+    expect(rescheduled.ok).toBe(true);
+
+    const beforePublish = await getGraduationDetail(db, alice, { graduationId });
+    expect(beforePublish.summary.result).toBeNull();
+    expect(beforePublish.summary.averageScore).toBeNull();
+    expect(beforePublish.deliberation).toBeNull();
+
+    expect(
+      await submitEvaluation(db, teacherPresident, {
+        graduationId,
+        score: 15,
+        appreciation: "Travail rigoureux.",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await submitEvaluation(db, supervisor, {
+        graduationId,
+        score: 14,
+        appreciation: "Bon suivi.",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await publishGraduationResults(db, manager, {
+        graduationId,
+        deliberation: "Décision du jury.",
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("évaluation") });
+
+    expect(
+      await submitEvaluation(db, teacher, {
+        graduationId,
+        score: 16,
+        appreciation: "Soutenance claire.",
+      }),
+    ).toMatchObject({ ok: true });
+
+    const published = await publishGraduationResults(db, manager, {
+      graduationId,
+      deliberation: "Projet solide, soutenance convaincante.",
+    });
+    expect(published.ok).toBe(true);
+    if (!published.ok) return;
+    expect(published.data.summary.status).toBe("published");
+    expect(published.data.summary.result).toBe("admitted");
+    expect(published.data.summary.averageScore).toBe(15);
+    expect(published.data.summary.publishedAt).toBeTruthy();
+    expect(published.data.deliberation).toBe("Projet solide, soutenance convaincante.");
+    expect(published.data.publishedByName).toBe(manager.name);
+    expect(published.data.capabilities.canPublishResults).toBe(false);
+    expect(published.data.capabilities.canEvaluate).toBe(false);
+    expect(published.data.evaluations.map((e) => e.score).sort()).toEqual([14, 15, 16]);
+
+    // Results are visible on list and detail; no further mutations.
+    const listed = await listGraduations(db, alice);
+    expect(listed[0]).toMatchObject({
+      id: graduationId,
+      status: "published",
+      result: "admitted",
+      averageScore: 15,
+    });
+    const detailForStudent = await getGraduationDetail(db, alice, { graduationId });
+    expect(detailForStudent.summary.result).toBe("admitted");
+    expect(detailForStudent.deliberation).toBe("Projet solide, soutenance convaincante.");
+
+    expect(
+      await publishGraduationResults(db, manager, {
+        graduationId,
+        deliberation: "Encore.",
+      }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await submitEvaluation(db, teacher, {
+        graduationId,
+        score: 10,
+        appreciation: "Trop tard.",
+      }),
+    ).toMatchObject({ ok: false });
   });
 });

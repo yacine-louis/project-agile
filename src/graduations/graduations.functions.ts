@@ -10,6 +10,7 @@ import type {
 import {
   downloadGraduationDocumentSchema,
   graduationIdSchema,
+  publishGraduationResultsSchema,
   scheduleGraduationSchema,
   submitEvaluationSchema,
   submitFinalDossierSchema,
@@ -96,6 +97,17 @@ export const submitEvaluationFn = createServerFn({ method: "POST" })
         "./graduations.service.server"
       );
       return submitEvaluation(await database(), await requireActor(), data);
+    },
+  );
+
+export const publishGraduationResultsFn = createServerFn({ method: "POST" })
+  .validator(publishGraduationResultsSchema)
+  .handler(
+    async ({ data }): Promise<GraduationMutationResult<GraduationDetailDTO>> => {
+      const { publishGraduationResults } = await import(
+        "./graduations.service.server"
+      );
+      return publishGraduationResults(await database(), await requireActor(), data);
     },
   );
 

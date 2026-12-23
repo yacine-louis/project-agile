@@ -19,6 +19,7 @@ import {
 import {
   downloadGraduationDocumentFn,
   getGraduationFn,
+  publishGraduationResultsFn,
   scheduleGraduationFn,
   submitEvaluationFn,
   submitFinalDossierFn,
@@ -388,6 +389,7 @@ function GraduationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [verificationComment, setVerificationComment] = useState("");
+  const [deliberation, setDeliberation] = useState("");
 
   const { summary, capabilities, dossier, candidateDocuments } = detail;
 
@@ -453,6 +455,22 @@ function GraduationDetailPage() {
       decision === "verified"
         ? "Dossier vérifié et validé."
         : "Demande de correction enregistrée.",
+    );
+  }
+
+  function onPublish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(
+      "publish-results",
+      async () => {
+        const result = await publishGraduationResultsFn({
+          data: { graduationId: summary.id, deliberation },
+        });
+        if (!result.ok) throw new Error(result.error);
+        setDetail(result.data);
+        setDeliberation("");
+      },
+      "Résultats publiés.",
     );
   }
 
@@ -790,6 +808,37 @@ function GraduationDetailPage() {
             busy={busy}
             run={run}
           />
+        )}
+
+        {capabilities.canPublishResults && (
+          <form
+            onSubmit={onPublish}
+            className="rounded-xl border border-border bg-card p-5 shadow-sm"
+          >
+            <h2 className="font-medium text-foreground">Publication des résultats</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Toutes les évaluations du jury sont enregistrées. La moyenne sur 20
+              et le résultat (admis ≥ {GRADUATION_LIMITS.admissionThreshold}/20)
+              seront calculés automatiquement.
+            </p>
+            <label className="mt-4 block text-xs text-muted-foreground">
+              Délibération
+              <textarea
+                required
+                maxLength={GRADUATION_LIMITS.deliberationMax}
+                value={deliberation}
+                onChange={(event) => setDeliberation(event.target.value)}
+                className={`mt-1 ${textareaClass}`}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy === "publish-results"}
+              className={`mt-3 ${buttonClass}`}
+            >
+              Publier les résultats
+            </button>
+          </form>
         )}
 
         {detail.jury.length > 0 && (
