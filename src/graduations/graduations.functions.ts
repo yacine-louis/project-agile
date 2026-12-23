@@ -10,7 +10,9 @@ import type {
 import {
   downloadGraduationDocumentSchema,
   graduationIdSchema,
+  scheduleGraduationSchema,
   submitFinalDossierSchema,
+  unscheduleGraduationSchema,
   verifyDossierSchema,
 } from "./graduations.schemas";
 
@@ -60,6 +62,28 @@ export const verifyDossierFn = createServerFn({ method: "POST" })
     async ({ data }): Promise<GraduationMutationResult<GraduationDetailDTO>> => {
       const { verifyDossier } = await import("./graduations.service.server");
       return verifyDossier(await database(), await requireActor(), data);
+    },
+  );
+
+export const scheduleGraduationFn = createServerFn({ method: "POST" })
+  .validator(scheduleGraduationSchema)
+  .handler(
+    async ({ data }): Promise<GraduationMutationResult<GraduationDetailDTO>> => {
+      const { scheduleGraduation } = await import(
+        "./graduations.service.server"
+      );
+      return scheduleGraduation(await database(), await requireActor(), data);
+    },
+  );
+
+export const unscheduleGraduationFn = createServerFn({ method: "POST" })
+  .validator(unscheduleGraduationSchema)
+  .handler(
+    async ({ data }): Promise<GraduationMutationResult<GraduationDetailDTO>> => {
+      const { unscheduleGraduation } = await import(
+        "./graduations.service.server"
+      );
+      return unscheduleGraduation(await database(), await requireActor(), data);
     },
   );
 

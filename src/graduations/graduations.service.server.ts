@@ -36,12 +36,14 @@ import {
   encodeBase64,
   type DocumentStorage,
 } from "~/projects/documentStorage.server";
-import type {
-  GraduationCapabilities,
+import {
+  GRADUATION_LIMITS,
+  type GraduationCapabilities,
   GraduationCandidateDocumentDTO,
   GraduationDetailDTO,
   GraduationDossierDTO,
   GraduationEvaluationDTO,
+  GraduationJuryCandidateDTO,
   GraduationJuryMemberDTO,
   GraduationMutationResult,
   GraduationSummaryDTO,
@@ -49,16 +51,24 @@ import type {
 import {
   checkDossierVerification,
   checkFinalDossier,
+  checkJuryComposition,
+  checkScheduleSlot,
+  findScheduleConflicts,
+  parseGraduationAtUtc,
+  type GraduationConflict,
+  type ScheduleConflictCandidate,
 } from "./graduations.logic";
 import type {
   DownloadGraduationDocumentInput,
   GraduationIdInput,
+  ScheduleGraduationInput,
   SubmitFinalDossierInput,
+  UnscheduleGraduationInput,
   VerifyDossierInput,
 } from "./graduations.schemas";
 
 /**
- * Module 5 — graduation dossier submission & verification data access.
+ * Module 5 — graduation dossier, scheduling & jury data access.
  *
  * A graduation is one row per Module 3 assignment (`projectId` in Module 4).
  * The final dossier references accepted versions of Module 4 deliverables;
@@ -68,7 +78,13 @@ import type {
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-type Person = { id: string; name: string; email: string; role: Role };
+type Person = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+};
 
 interface AssignmentContext {
   row: {
@@ -84,7 +100,7 @@ interface AssignmentContext {
 
 interface GraduationContext extends AssignmentContext {
   graduation: typeof graduations.$inferSelect;
-  juryUserIds: string[];
+  juryUserIds: readonly string[];
 }
 
 const assignmentColumns = {
@@ -97,7 +113,13 @@ const assignmentColumns = {
 
 function fetchPeopleById(tx: Tx): Map<string, Person> {
   const people = tx
-    .select({ id: users.id, name: users.name, email: users.email, role: users.role })
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      isActive: users.isActive,
+    })
     .from(users)
     .all();
   return new Map(people.map((p) => [p.id, p]));
@@ -372,6 +394,28 @@ function buildJurySync(tx: Tx, ctx: GraduationContext): GraduationJuryMemberDTO[
     });
 }
 
+/** Active non-student accounts eligible for jury service (manager only). */
+function buildJuryCandidatesSync(
+  tx: Tx,
+  actor: PublicUser,
+): GraduationJuryCandidateDTO[] {
+  if (!hasPermission(actor.role, "defenses:manage")) return [];
+  return tx
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+    })
+    .from(users)
+    .where(eq(users.isActive, true))
+    .orderBy(asc(users.name))
+    .all()
+    .filter(
+      (row): row is GraduationJuryCandidateDTO => row.role !== "student",
+    );
+}
+
 function buildEvaluationsSync(
   tx: Tx,
   actor: PublicUser,
@@ -429,6 +473,7 @@ function buildDetailSync(
     dossier: buildDossierSync(tx, ctx, candidateDocuments),
     candidateDocuments,
     jury,
+    juryCandidates: buildJuryCandidatesSync(tx, actor),
     evaluations: buildEvaluationsSync(tx, actor, ctx, jury),
     deliberation: published ? ctx.graduation.deliberation : null,
     publishedByName,
@@ -659,6 +704,254 @@ export async function verifyDossier(
       buildDetailSync(tx, user, { ...ctx, graduation: updated }),
     ),
   };
+}
+
+function scheduleCandidatesSync(tx: Tx): ScheduleConflictCandidate[] {
+  const rows = tx.select().from(graduations).all();
+  const juryRows = tx
+    .select({
+      graduationId: graduationJuryMembers.graduationId,
+      userId: graduationJuryMembers.userId,
+    })
+    .from(graduationJuryMembers)
+    .all();
+  const teamRows = tx
+    .select({
+      assignmentId: assignments.id,
+      userId: teamMembers.userId,
+    })
+    .from(assignments)
+    .innerJoin(teamMembers, eq(assignments.teamId, teamMembers.teamId))
+    .all();
+  const juryByGraduation = new Map<string, string[]>();
+  for (const row of juryRows) {
+    const list = juryByGraduation.get(row.graduationId) ?? [];
+    list.push(row.userId);
+    juryByGraduation.set(row.graduationId, list);
+  }
+  const membersByAssignment = new Map<string, string[]>();
+  for (const row of teamRows) {
+    const list = membersByAssignment.get(row.assignmentId) ?? [];
+    list.push(row.userId);
+    membersByAssignment.set(row.assignmentId, list);
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    assignmentId: row.assignmentId,
+    startMs: row.scheduledAt?.getTime() ?? null,
+    durationMinutes: row.durationMinutes,
+    room: row.room,
+    juryUserIds: juryByGraduation.get(row.id) ?? [],
+    teamMemberIds: membersByAssignment.get(row.assignmentId) ?? [],
+  }));
+}
+
+function graduationLabelsSync(tx: Tx): Map<string, string> {
+  const rows = tx
+    .select({
+      graduationId: graduations.id,
+      teamName: teams.name,
+      subjectTitle: subjects.title,
+    })
+    .from(graduations)
+    .innerJoin(assignments, eq(graduations.assignmentId, assignments.id))
+    .innerJoin(teams, eq(assignments.teamId, teams.id))
+    .innerJoin(subjects, eq(assignments.subjectId, subjects.id))
+    .all();
+  return new Map(
+    rows.map((row) => [
+      row.graduationId,
+      `${row.teamName} — ${row.subjectTitle}`,
+    ]),
+  );
+}
+
+function describeScheduleConflicts(
+  conflicts: readonly GraduationConflict[],
+  labels: Map<string, string>,
+  peopleById: Map<string, Person>,
+): string {
+  const messages = conflicts.slice(0, 3).map((conflict) => {
+    const label = labels.get(conflict.otherId) ?? "une autre soutenance";
+    switch (conflict.kind) {
+      case "room":
+        return `Conflit de salle avec ${label} (${conflict.room}).`;
+      case "jury": {
+        const name = peopleById.get(conflict.userId)?.name ?? conflict.userId;
+        return `Conflit de jury : ${name} est déjà membre du jury de ${label}.`;
+      }
+      case "team":
+        return `Conflit d'équipe : ${label} a déjà une soutenance sur ce créneau.`;
+    }
+  });
+  const suffix =
+    conflicts.length > 3 ? ` (+${conflicts.length - 3} autre(s) conflit(s))` : "";
+  return `${messages.join(" ")}${suffix}`;
+}
+
+/** PFE manager sets the date, time, room and jury composition of a graduation. */
+export async function scheduleGraduation(
+  db: DB,
+  actor: PublicUser | null,
+  input: ScheduleGraduationInput,
+): Promise<GraduationMutationResult<GraduationDetailDTO>> {
+  const user = assertPermission(actor, "defenses:manage");
+  const ctx = await requireGraduationContext(db, actor, input.graduationId);
+
+  return db.transaction((tx): GraduationMutationResult<GraduationDetailDTO> => {
+    const { graduation } = ctx;
+    if (graduation.status !== "ready" && graduation.status !== "scheduled") {
+      return {
+        ok: false,
+        error: "Le dossier final doit être vérifié avant la planification.",
+      };
+    }
+    const scheduledAt = parseGraduationAtUtc(input.scheduledAt);
+    const slot = checkScheduleSlot(
+      scheduledAt.getTime(),
+      input.durationMinutes,
+      input.room,
+    );
+    if (!slot.ok) return slot;
+
+    const peopleById = fetchPeopleById(tx);
+    const juryCandidates = input.jury.map((member) => {
+      const person = peopleById.get(member.userId);
+      return {
+        userId: member.userId,
+        role: member.role,
+        isActive: person?.isActive === true,
+        isStudent: person?.role === "student",
+      };
+    });
+    const composition = checkJuryComposition(
+      juryCandidates,
+      ctx.row.supervisorId,
+    );
+    if (!composition.ok) return composition;
+
+    const evaluations = tx
+      .select({ id: graduationEvaluations.id })
+      .from(graduationEvaluations)
+      .where(eq(graduationEvaluations.graduationId, graduation.id))
+      .all();
+    if (evaluations.length > 0) {
+      return {
+        ok: false,
+        error:
+          "Des évaluations ont déjà été enregistrées : la planification ne peut plus être modifiée.",
+      };
+    }
+
+    const candidate: ScheduleConflictCandidate = {
+      id: graduation.id,
+      assignmentId: graduation.assignmentId,
+      startMs: scheduledAt.getTime(),
+      durationMinutes: input.durationMinutes,
+      room: input.room,
+      juryUserIds: input.jury.map((member) => member.userId),
+      teamMemberIds: ctx.memberIds,
+    };
+    const conflicts = findScheduleConflicts(candidate, scheduleCandidatesSync(tx));
+    if (conflicts.length > 0) {
+      return {
+        ok: false,
+        error: describeScheduleConflicts(
+          conflicts,
+          graduationLabelsSync(tx),
+          peopleById,
+        ),
+      };
+    }
+
+    const now = new Date();
+    tx.delete(graduationJuryMembers)
+      .where(eq(graduationJuryMembers.graduationId, graduation.id))
+      .run();
+    for (const member of input.jury) {
+      tx.insert(graduationJuryMembers)
+        .values({
+          id: crypto.randomUUID(),
+          graduationId: graduation.id,
+          userId: member.userId,
+          role: member.role,
+          createdAt: now,
+        })
+        .run();
+    }
+    const [updated] = tx
+      .update(graduations)
+      .set({
+        status: "scheduled",
+        scheduledAt,
+        durationMinutes: input.durationMinutes,
+        room: input.room,
+        updatedAt: now,
+      })
+      .where(eq(graduations.id, graduation.id))
+      .returning()
+      .all();
+    return {
+      ok: true,
+      data: buildDetailSync(tx, user, {
+        ...ctx,
+        graduation: updated,
+        juryUserIds: candidate.juryUserIds,
+      }),
+    };
+  });
+}
+
+/** PFE manager cancels a schedule and clears its jury (only before evaluations). */
+export async function unscheduleGraduation(
+  db: DB,
+  actor: PublicUser | null,
+  input: UnscheduleGraduationInput,
+): Promise<GraduationMutationResult<GraduationDetailDTO>> {
+  const user = assertPermission(actor, "defenses:manage");
+  const ctx = await requireGraduationContext(db, actor, input.graduationId);
+
+  return db.transaction((tx): GraduationMutationResult<GraduationDetailDTO> => {
+    if (ctx.graduation.status !== "scheduled") {
+      return { ok: false, error: "Aucune soutenance planifiée à annuler." };
+    }
+    const evaluations = tx
+      .select({ id: graduationEvaluations.id })
+      .from(graduationEvaluations)
+      .where(eq(graduationEvaluations.graduationId, ctx.graduation.id))
+      .all();
+    if (evaluations.length > 0) {
+      return {
+        ok: false,
+        error:
+          "Des évaluations ont déjà été enregistrées : la planification ne peut plus être annulée.",
+      };
+    }
+    const now = new Date();
+    tx.delete(graduationJuryMembers)
+      .where(eq(graduationJuryMembers.graduationId, ctx.graduation.id))
+      .run();
+    const [updated] = tx
+      .update(graduations)
+      .set({
+        status: "ready",
+        scheduledAt: null,
+        room: null,
+        durationMinutes: GRADUATION_LIMITS.defaultDurationMinutes,
+        updatedAt: now,
+      })
+      .where(eq(graduations.id, ctx.graduation.id))
+      .returning()
+      .all();
+    return {
+      ok: true,
+      data: buildDetailSync(tx, user, {
+        ...ctx,
+        graduation: updated,
+        juryUserIds: [],
+      }),
+    };
+  });
 }
 
 /**

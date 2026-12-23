@@ -7,16 +7,21 @@ import {
   type DownloadableDocumentDTO,
 } from "~/projects/project.constants";
 import {
+  GRADUATION_LIMITS,
   GRADUATION_RESULT_LABELS,
   GRADUATION_STATUS_LABELS,
+  JURY_ROLES,
   JURY_ROLE_LABELS,
   type GraduationStatus,
   type GraduationDetailDTO,
+  type JuryRole,
 } from "~/graduations/graduation.constants";
 import {
   downloadGraduationDocumentFn,
   getGraduationFn,
+  scheduleGraduationFn,
   submitFinalDossierFn,
+  unscheduleGraduationFn,
   verifyDossierFn,
 } from "~/graduations/graduations.functions";
 
@@ -64,6 +69,16 @@ function formatDate(iso: string | null, withTime = false): string {
   });
 }
 
+function defaultGraduationDate(): string {
+  return new Date(Date.now() + 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+function utcInputValue(iso: string | null): string {
+  return iso ? new Date(iso).toISOString().slice(0, 16) : defaultGraduationDate();
+}
+
 function triggerDownload(doc: DownloadableDocumentDTO) {
   const binary = atob(doc.contentBase64);
   const bytes = new Uint8Array(binary.length);
@@ -74,6 +89,224 @@ function triggerDownload(doc: DownloadableDocumentDTO) {
   link.download = doc.fileName;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+interface JuryRow {
+  userId: string;
+  role: JuryRole;
+}
+
+interface ScheduleFormProps {
+  detail: GraduationDetailDTO;
+  busy: string | null;
+  run: (
+    key: string,
+    action: () => Promise<void>,
+    success: string,
+  ) => Promise<void>;
+}
+
+function initialJuryRows(detail: GraduationDetailDTO): JuryRow[] {
+  if (detail.jury.length > 0) {
+    return detail.jury.map((member) => ({
+      userId: member.userId,
+      role: member.role,
+    }));
+  }
+  const candidates = detail.juryCandidates;
+  const supervisorId = detail.summary.supervisorId;
+  const president = candidates.find((c) => c.id !== supervisorId) ?? candidates[0];
+  const supervisor = candidates.find((c) => c.id === supervisorId);
+  const examiner =
+    candidates.find(
+      (c) => c.id !== president?.id && c.id !== supervisorId,
+    ) ?? candidates.find((c) => c.id !== president?.id);
+  return [
+    { userId: president?.id ?? "", role: "president" },
+    { userId: supervisor?.id ?? "", role: "supervisor" },
+    { userId: examiner?.id ?? "", role: "examiner" },
+  ];
+}
+
+function ScheduleForm({ detail, busy, run }: ScheduleFormProps) {
+  const { summary, juryCandidates } = detail;
+  const [scheduledAt, setScheduledAt] = useState(() =>
+    utcInputValue(summary.scheduledAt),
+  );
+  const [durationMinutes, setDurationMinutes] = useState(
+    String(summary.durationMinutes || GRADUATION_LIMITS.defaultDurationMinutes),
+  );
+  const [room, setRoom] = useState(summary.room ?? "");
+  const [rows, setRows] = useState<JuryRow[]>(() => initialJuryRows(detail));
+
+  function updateRow(index: number, patch: Partial<JuryRow>) {
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  function onSubmitSchedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(
+      "schedule",
+      async () => {
+        const result = await scheduleGraduationFn({
+          data: {
+            graduationId: summary.id,
+            scheduledAt,
+            durationMinutes: Number(durationMinutes),
+            room,
+            jury: rows.filter((row) => row.userId !== ""),
+          },
+        });
+        if (!result.ok) throw new Error(result.error);
+      },
+      "Soutenance planifiée.",
+    );
+  }
+
+  function onUnschedule() {
+    void run(
+      "unschedule",
+      async () => {
+        const result = await unscheduleGraduationFn({
+          data: { graduationId: summary.id },
+        });
+        if (!result.ok) throw new Error(result.error);
+      },
+      "Planification annulée.",
+    );
+  }
+
+  return (
+    <form
+      onSubmit={onSubmitSchedule}
+      className="rounded-xl border border-border bg-card p-5 shadow-sm"
+    >
+      <h2 className="font-medium text-foreground">
+        Planification de la soutenance
+      </h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Date, durée, salle et composition du jury (≥{" "}
+        {GRADUATION_LIMITS.minJuryMembers} membres actifs : 1 président,
+        l'encadrant affecté et ≥ 1 examinateur). Conflits de salle, de jury et
+        d'équipe vérifiés.
+      </p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <label className="block text-xs text-muted-foreground">
+          Date et heure (UTC)
+          <input
+            type="datetime-local"
+            required
+            value={scheduledAt}
+            onChange={(event) => setScheduledAt(event.target.value)}
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Durée (minutes)
+          <input
+            type="number"
+            required
+            min={GRADUATION_LIMITS.minDurationMinutes}
+            max={GRADUATION_LIMITS.maxDurationMinutes}
+            value={durationMinutes}
+            onChange={(event) => setDurationMinutes(event.target.value)}
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Salle
+          <input
+            required
+            maxLength={GRADUATION_LIMITS.roomMax}
+            value={room}
+            onChange={(event) => setRoom(event.target.value)}
+            placeholder="Ex. Salle A201"
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+      </div>
+
+      <div className="mt-4">
+        <p className="text-xs font-medium text-foreground">Composition du jury</p>
+        <div className="mt-2 space-y-2">
+          {rows.map((row, index) => (
+            <div key={index} className="flex flex-wrap gap-2">
+              <select
+                aria-label={`Membre du jury ${index + 1}`}
+                value={row.userId}
+                onChange={(event) => updateRow(index, { userId: event.target.value })}
+                className={`${inputClass} min-w-48 flex-1`}
+              >
+                <option value="">Sélectionner un membre</option>
+                {juryCandidates.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name} ({candidate.role})
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={`Rôle du membre ${index + 1}`}
+                value={row.role}
+                onChange={(event) =>
+                  updateRow(index, { role: event.target.value as JuryRole })
+                }
+                className={`${inputClass} w-44`}
+              >
+                {JURY_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {JURY_ROLE_LABELS[role]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() =>
+                  setRows((current) => current.filter((_, i) => i !== index))
+                }
+                className={`${secondaryButtonClass} !px-2 !text-xs`}
+              >
+                Retirer
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            setRows((current) => [...current, { userId: "", role: "examiner" }])
+          }
+          className={`mt-2 ${secondaryButtonClass} !px-2 !py-1 !text-xs`}
+        >
+          + Ajouter un membre
+        </button>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={busy !== null}
+          className={buttonClass}
+        >
+          {summary.status === "scheduled"
+            ? "Mettre à jour la planification"
+            : "Planifier la soutenance"}
+        </button>
+        {summary.status === "scheduled" && (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={onUnschedule}
+            className={secondaryButtonClass}
+          >
+            Annuler la planification
+          </button>
+        )}
+      </div>
+    </form>
+  );
 }
 
 function GraduationDetailPage() {
@@ -197,6 +430,12 @@ function GraduationDetailPage() {
           {GRADUATION_STATUS_LABELS[summary.status]}
         </span>
       </div>
+      {summary.scheduledAt && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Soutenance : {formatDate(summary.scheduledAt, true)} ·{" "}
+          {summary.durationMinutes} min · Salle {summary.room ?? "—"}
+        </p>
+      )}
 
       {error && (
         <p className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
@@ -431,7 +670,7 @@ function GraduationDetailPage() {
           <div className="h-fit rounded-xl border border-border bg-card p-5 shadow-sm">
             <h2 className="font-medium text-foreground">Vérification du dossier</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-            Validez le dossier pour autoriser la planification, ou demandez une
+              Validez le dossier pour autoriser la planification, ou demandez une
               correction avec un commentaire obligatoire.
             </p>
             <label className="mt-4 block text-xs text-muted-foreground">
@@ -461,6 +700,15 @@ function GraduationDetailPage() {
               </button>
             </div>
           </div>
+        )}
+
+        {capabilities.canSchedule && (
+          <ScheduleForm
+            key={`${summary.status}:${summary.scheduledAt}:${detail.jury.map((m) => m.id).join(",")}`}
+            detail={detail}
+            busy={busy}
+            run={run}
+          />
         )}
 
         {detail.jury.length > 0 && (

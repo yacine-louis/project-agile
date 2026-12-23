@@ -1,12 +1,13 @@
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
+import { eq } from "drizzle-orm";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError, UnauthorizedError } from "~/auth/authorize.server";
 import type { PublicUser, Role } from "~/auth/roles";
 import type { DB } from "~/db/client";
-import { graduationJuryMembers, relations, users } from "~/db/schema";
+import { graduationJuryMembers, graduations, relations, users } from "~/db/schema";
 import { setSubjectPublished, validateSubject } from "~/subjects/subjects.service.server";
 import { createSubject } from "~/subjects/subjects.service.server";
 import {
@@ -22,11 +23,14 @@ import {
 } from "~/assignments/assignments.service.server";
 import { reviewDocument, uploadDocument } from "~/projects/projects.service.server";
 import type { DocumentStorage } from "~/projects/documentStorage.server";
+import type { JuryRole } from "./graduation.constants";
 import {
   downloadGraduationDocument,
   getGraduationDetail,
   listGraduations,
+  scheduleGraduation,
   submitFinalDossier,
+  unscheduleGraduation,
   verifyDossier,
 } from "./graduations.service.server";
 
@@ -281,6 +285,67 @@ describe("Module 5 — graduation dossier service", () => {
     };
   }
 
+  async function prepareReady(): Promise<string> {
+    const submitted = await submitFinalDossier(db, alice, dossierInput());
+    if (!submitted.ok) throw new Error(submitted.error);
+    const graduationId = submitted.data.summary.id;
+    const verified = await verifyDossier(db, manager, {
+      graduationId,
+      decision: "verified",
+      comment: "",
+    });
+    if (!verified.ok) throw new Error(verified.error);
+    return graduationId;
+  }
+
+  function scheduleInput(
+    graduationId: string,
+    overrides: Partial<{
+      scheduledAt: string;
+      durationMinutes: number;
+      room: string;
+      jury: Array<{ userId: string; role: JuryRole }>;
+    }> = {},
+  ) {
+    return {
+      graduationId,
+      scheduledAt: overrides.scheduledAt ?? "2027-06-15T09:00",
+      durationMinutes: overrides.durationMinutes ?? 60,
+      room: overrides.room ?? "Salle A201",
+      jury: overrides.jury ?? [
+        { userId: manager.id, role: "president" as JuryRole },
+        { userId: supervisor.id, role: "supervisor" as JuryRole },
+        { userId: teacher.id, role: "examiner" as JuryRole },
+      ],
+    };
+  }
+
+  function seedOtherSchedule(input: {
+    scheduledAt: string;
+    room: string;
+    jury: Array<{ userId: string; role: JuryRole }>;
+  }) {
+    db.insert(graduations)
+      .values({
+        id: "other-graduation",
+        assignmentId: secondProjectId,
+        status: "scheduled",
+        scheduledAt: new Date(`${input.scheduledAt}:00.000Z`),
+        durationMinutes: 60,
+        room: input.room,
+      })
+      .run();
+    for (const member of input.jury) {
+      db.insert(graduationJuryMembers)
+        .values({
+          graduationId: "other-graduation",
+          userId: member.userId,
+          role: member.role,
+        })
+        .run();
+    }
+  }
+
   it("requires authentication and graduation-related permissions", async () => {
     await expect(listGraduations(db, null)).rejects.toThrow(UnauthorizedError);
     await expect(
@@ -461,5 +526,190 @@ describe("Module 5 — graduation dossier service", () => {
     await expect(
       getGraduationDetail(db, outsider, { graduationId }),
     ).rejects.toThrow(ForbiddenError);
+  });
+
+  it("schedules a verified graduation with a compliant jury and enforces RBAC", async () => {
+    const graduationId = await prepareReady();
+    const managerDetail = await getGraduationDetail(db, manager, { graduationId });
+    expect(managerDetail.capabilities.canSchedule).toBe(true);
+    expect(managerDetail.juryCandidates.map((c) => c.id)).toEqual(
+      expect.arrayContaining([manager.id, supervisor.id, teacher.id]),
+    );
+    expect(managerDetail.juryCandidates.map((c) => c.id)).not.toContain(alice.id);
+    expect(
+      (await getGraduationDetail(db, alice, { graduationId })).juryCandidates,
+    ).toEqual([]);
+
+    // Only the PFE manager may schedule.
+    await expect(
+      scheduleGraduation(db, null, scheduleInput(graduationId)),
+    ).rejects.toThrow(UnauthorizedError);
+    for (const actor of [alice, bob, outsider, supervisor, teacher]) {
+      await expect(
+        scheduleGraduation(db, actor, scheduleInput(graduationId)),
+      ).rejects.toThrow(ForbiddenError);
+    }
+
+    // Invalid slot & jury compositions.
+    expect(
+      await scheduleGraduation(
+        db,
+        manager,
+        scheduleInput(graduationId, { scheduledAt: "2020-01-01T09:00" }),
+      ),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("futur") });
+    expect(
+      await scheduleGraduation(
+        db,
+        manager,
+        scheduleInput(graduationId, { durationMinutes: 5 }),
+      ),
+    ).toMatchObject({ ok: false });
+    expect(
+      await scheduleGraduation(
+        db,
+        manager,
+        scheduleInput(graduationId, {
+          jury: [
+            { userId: manager.id, role: "president" },
+            { userId: supervisor.id, role: "supervisor" },
+            { userId: alice.id, role: "examiner" },
+          ],
+        }),
+      ),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("jury") });
+    expect(
+      await scheduleGraduation(
+        db,
+        manager,
+        scheduleInput(graduationId, {
+          jury: [
+            { userId: manager.id, role: "president" },
+            { userId: teacher.id, role: "supervisor" },
+            { userId: supervisor.id, role: "examiner" },
+          ],
+        }),
+      ),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("encadrant") });
+
+    const scheduled = await scheduleGraduation(
+      db,
+      manager,
+      scheduleInput(graduationId),
+    );
+    expect(scheduled.ok).toBe(true);
+    if (!scheduled.ok) return;
+    expect(scheduled.data.summary.status).toBe("scheduled");
+    expect(scheduled.data.summary.scheduledAt).toBe("2027-06-15T09:00:00.000Z");
+    expect(scheduled.data.summary.room).toBe("Salle A201");
+    expect(scheduled.data.summary.durationMinutes).toBe(60);
+    expect(scheduled.data.summary.juryCount).toBe(3);
+    expect(scheduled.data.jury.map((m) => `${m.userId}:${m.role}`).sort()).toEqual([
+      `${manager.id}:president`,
+      `${supervisor.id}:supervisor`,
+      `${teacher.id}:examiner`,
+    ]);
+    expect(scheduled.data.capabilities.canEvaluate).toBe(false); // manager is not an evaluator role
+    expect(
+      (await getGraduationDetail(db, teacher, { graduationId })).capabilities
+        .canEvaluate,
+    ).toBe(true);
+
+    // Rescheduling replaces jury rows atomically.
+    const rescheduled = await scheduleGraduation(
+      db,
+      manager,
+      scheduleInput(graduationId, { room: "Salle B102", durationMinutes: 45 }),
+    );
+    expect(rescheduled.ok).toBe(true);
+    if (!rescheduled.ok) return;
+    expect(rescheduled.data.summary.room).toBe("Salle B102");
+    expect(rescheduled.data.summary.durationMinutes).toBe(45);
+    expect(rescheduled.data.summary.juryCount).toBe(3);
+
+    // Cancel schedule back to ready.
+    await expect(
+      unscheduleGraduation(db, teacher, { graduationId }),
+    ).rejects.toThrow(ForbiddenError);
+    const unscheduled = await unscheduleGraduation(db, manager, { graduationId });
+    expect(unscheduled.ok).toBe(true);
+    if (!unscheduled.ok) return;
+    expect(unscheduled.data.summary.status).toBe("ready");
+    expect(unscheduled.data.summary.scheduledAt).toBeNull();
+    expect(unscheduled.data.summary.room).toBeNull();
+    expect(unscheduled.data.jury).toEqual([]);
+    expect(
+      await unscheduleGraduation(db, manager, { graduationId }),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("rejects room and jury schedule conflicts with other graduations", async () => {
+    const graduationId = await prepareReady();
+    const teacher2 = await makeUser("teacher", "teacher2", "Tarik Enseignant");
+    const supervisor2 = await makeUser(
+      "supervisor",
+      "supervisor2",
+      "Nadia Encadrante",
+    );
+    const manager2 = await makeUser("responsable", "manager2", "Youssef Admin");
+
+    // Overlapping room (Salle A201) but disjoint jury.
+    seedOtherSchedule({
+      scheduledAt: "2027-06-15T09:30",
+      room: "Salle A201",
+      jury: [
+        { userId: teacher2.id, role: "president" },
+        { userId: supervisor2.id, role: "supervisor" },
+        { userId: manager2.id, role: "examiner" },
+      ],
+    });
+    expect(
+      await scheduleGraduation(db, manager, scheduleInput(graduationId)),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("Conflit de salle") });
+
+    // Different room, but teacher sits on both juries.
+    db.update(graduations)
+      .set({ room: "Salle B102" })
+      .where(eq(graduations.id, "other-graduation"))
+      .run();
+    db.delete(graduationJuryMembers)
+      .where(eq(graduationJuryMembers.graduationId, "other-graduation"))
+      .run();
+    for (const member of [
+      { userId: teacher.id, role: "president" as JuryRole },
+      { userId: supervisor2.id, role: "supervisor" as JuryRole },
+      { userId: manager2.id, role: "examiner" as JuryRole },
+    ]) {
+      db.insert(graduationJuryMembers)
+        .values({ graduationId: "other-graduation", ...member })
+        .run();
+    }
+    expect(
+      await scheduleGraduation(db, manager, scheduleInput(graduationId)),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("Conflit de jury") });
+
+    // Back-to-back slot in the same room is allowed (half-open intervals).
+    db.delete(graduationJuryMembers)
+      .where(eq(graduationJuryMembers.graduationId, "other-graduation"))
+      .run();
+    for (const member of [
+      { userId: teacher2.id, role: "president" as JuryRole },
+      { userId: supervisor2.id, role: "supervisor" as JuryRole },
+      { userId: manager2.id, role: "examiner" as JuryRole },
+    ]) {
+      db.insert(graduationJuryMembers)
+        .values({ graduationId: "other-graduation", ...member })
+        .run();
+    }
+    db.update(graduations)
+      .set({ scheduledAt: new Date("2027-06-15T10:00:00.000Z") })
+      .where(eq(graduations.id, "other-graduation"))
+      .run();
+    const adjacent = await scheduleGraduation(
+      db,
+      manager,
+      scheduleInput(graduationId, { room: "Salle A201" }),
+    );
+    expect(adjacent.ok).toBe(true);
   });
 });

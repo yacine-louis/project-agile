@@ -7,6 +7,7 @@
  * complètent le cycle jusqu'à la publication des résultats.
  */
 
+import type { Role } from "~/auth/roles";
 import type {
   DeliverableType,
   DocumentReviewStatus,
@@ -72,6 +73,14 @@ export interface GraduationJuryMemberDTO {
   name: string;
   email: string;
   role: JuryRole;
+}
+
+/** Active non-student account eligible to sit on a graduation jury. */
+export interface GraduationJuryCandidateDTO {
+  id: string;
+  name: string;
+  email: string;
+  role: Exclude<Role, "student">;
 }
 
 export interface GraduationEvaluationDTO {
@@ -152,6 +161,8 @@ export interface GraduationDetailDTO {
   dossier: GraduationDossierDTO;
   candidateDocuments: GraduationCandidateDocumentDTO[];
   jury: GraduationJuryMemberDTO[];
+  /** Eligible jury members, visible only to the PFE manager. */
+  juryCandidates: GraduationJuryCandidateDTO[];
   /** Individual scores are visible to the manager and to their author (jury). */
   evaluations: GraduationEvaluationDTO[];
   /** Deliberation is visible only once results are published. */
