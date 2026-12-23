@@ -29,6 +29,7 @@ import {
   getGraduationDetail,
   listGraduations,
   scheduleGraduation,
+  submitEvaluation,
   submitFinalDossier,
   unscheduleGraduation,
   verifyDossier,
@@ -318,6 +319,13 @@ describe("Module 5 — graduation dossier service", () => {
         { userId: teacher.id, role: "examiner" as JuryRole },
       ],
     };
+  }
+
+  async function prepareScheduled(): Promise<string> {
+    const graduationId = await prepareReady();
+    const scheduled = await scheduleGraduation(db, manager, scheduleInput(graduationId));
+    if (!scheduled.ok) throw new Error(scheduled.error);
+    return graduationId;
   }
 
   function seedOtherSchedule(input: {
@@ -711,5 +719,142 @@ describe("Module 5 — graduation dossier service", () => {
       scheduleInput(graduationId, { room: "Salle A201" }),
     );
     expect(adjacent.ok).toBe(true);
+  });
+
+  it("allows only assigned jury members to evaluate and upserts their score", async () => {
+    const graduationId = await prepareReady();
+
+    // Before scheduling, jury members are not assigned and have no access.
+    await expect(
+      submitEvaluation(db, teacher, {
+        graduationId,
+        score: 15,
+        appreciation: "Bon travail.",
+      }),
+    ).rejects.toThrow(ForbiddenError);
+    const scheduled = await scheduleGraduation(
+      db,
+      manager,
+      scheduleInput(graduationId),
+    );
+    if (!scheduled.ok) throw new Error(scheduled.error);
+
+    await expect(
+      submitEvaluation(db, null, {
+        graduationId,
+        score: 15,
+        appreciation: "Bon travail.",
+      }),
+    ).rejects.toThrow(UnauthorizedError);
+    for (const actor of [alice, bob, outsider, manager]) {
+      await expect(
+        submitEvaluation(db, actor, {
+          graduationId,
+          score: 15,
+          appreciation: "Bon travail.",
+        }),
+      ).rejects.toThrow(ForbiddenError);
+    }
+    expect(
+      (await getGraduationDetail(db, teacher, { graduationId })).capabilities
+        .canEvaluate,
+    ).toBe(true);
+    expect(
+      (await getGraduationDetail(db, supervisor, { graduationId })).capabilities
+        .canEvaluate,
+    ).toBe(true);
+
+    // Score bounds & mandatory appreciation.
+    for (const score of [-1, 21]) {
+      expect(
+        await submitEvaluation(db, teacher, {
+          graduationId,
+          score,
+          appreciation: "Appréciation.",
+        }),
+      ).toMatchObject({ ok: false });
+    }
+    expect(
+      await submitEvaluation(db, teacher, {
+        graduationId,
+        score: 16,
+        appreciation: "   ",
+      }),
+    ).toMatchObject({ ok: false });
+
+    const first = await submitEvaluation(db, teacher, {
+      graduationId,
+      score: 16.5,
+      appreciation: "Rapport solide et présentation claire.",
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.data.evaluations).toHaveLength(1);
+    expect(first.data.evaluations[0]).toMatchObject({
+      name: teacher.name,
+      role: "examiner",
+      score: 16.5,
+    });
+    const firstSubmittedAt = first.data.evaluations[0]!.submittedAt;
+
+    // Resubmission updates the same evaluation instead of duplicating it.
+    const updated = await submitEvaluation(db, teacher, {
+      graduationId,
+      score: 14,
+      appreciation: "Présentation perfectible.",
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.data.summary.evaluationCount).toBe(1);
+    expect(updated.data.evaluations).toHaveLength(1);
+    expect(updated.data.evaluations[0]).toMatchObject({
+      score: 14,
+      appreciation: "Présentation perfectible.",
+      submittedAt: firstSubmittedAt,
+    });
+
+    // Another jury member's evaluation is visible to the manager, not to peers.
+    const second = await submitEvaluation(db, supervisor, {
+      graduationId,
+      score: 18,
+      appreciation: "Excellent travail d'équipe.",
+    });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.data.summary.evaluationCount).toBe(2);
+    expect(second.data.evaluations.map((e) => e.score)).toEqual([18]);
+    const forManager = await getGraduationDetail(db, manager, { graduationId });
+    expect(forManager.evaluations.map((e) => e.score).sort()).toEqual([14, 18]);
+
+    const forTeacher = await getGraduationDetail(db, teacher, { graduationId });
+    expect(forTeacher.evaluations.map((e) => e.name)).toEqual([teacher.name]);
+    const forStudent = await getGraduationDetail(db, alice, { graduationId });
+    expect(forStudent.evaluations).toEqual([]);
+    // Dossier downloads remain limited to the submitted report + presentation.
+    expect(
+      await downloadGraduationDocument(
+        db,
+        teacher,
+        { graduationId, documentId: otherDocId },
+        storage,
+      ),
+    ).toBeNull();
+  });
+
+  it("locks planning and cancellation once a jury evaluation exists", async () => {
+    const graduationId = await prepareScheduled();
+    const evaluation = await submitEvaluation(db, teacher, {
+      graduationId,
+      score: 12,
+      appreciation: "Dossier conforme.",
+    });
+    expect(evaluation.ok).toBe(true);
+
+    expect(
+      await scheduleGraduation(db, manager, scheduleInput(graduationId)),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("évaluations") });
+    expect(
+      await unscheduleGraduation(db, manager, { graduationId }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("évaluations") });
   });
 });

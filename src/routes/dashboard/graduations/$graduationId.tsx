@@ -20,6 +20,7 @@ import {
   downloadGraduationDocumentFn,
   getGraduationFn,
   scheduleGraduationFn,
+  submitEvaluationFn,
   submitFinalDossierFn,
   unscheduleGraduationFn,
   verifyDossierFn,
@@ -96,7 +97,7 @@ interface JuryRow {
   role: JuryRole;
 }
 
-interface ScheduleFormProps {
+interface PanelProps {
   detail: GraduationDetailDTO;
   busy: string | null;
   run: (
@@ -128,7 +129,7 @@ function initialJuryRows(detail: GraduationDetailDTO): JuryRow[] {
   ];
 }
 
-function ScheduleForm({ detail, busy, run }: ScheduleFormProps) {
+function ScheduleForm({ detail, busy, run }: PanelProps) {
   const { summary, juryCandidates } = detail;
   const [scheduledAt, setScheduledAt] = useState(() =>
     utcInputValue(summary.scheduledAt),
@@ -304,6 +305,77 @@ function ScheduleForm({ detail, busy, run }: ScheduleFormProps) {
             Annuler la planification
           </button>
         )}
+      </div>
+    </form>
+  );
+}
+
+function EvaluationForm({ detail, busy, run }: PanelProps) {
+  const { summary } = detail;
+  const own = detail.evaluations[0] ?? null;
+  const [score, setScore] = useState(own ? String(own.score) : "");
+  const [appreciation, setAppreciation] = useState(own?.appreciation ?? "");
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(
+      "submit-evaluation",
+      async () => {
+        const result = await submitEvaluationFn({
+          data: {
+            graduationId: summary.id,
+            score: Number(score),
+            appreciation,
+          },
+        });
+        if (!result.ok) throw new Error(result.error);
+      },
+      own ? "Évaluation mise à jour." : "Évaluation enregistrée.",
+    );
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="h-fit rounded-xl border border-border bg-card p-5 shadow-sm"
+    >
+      <h2 className="font-medium text-foreground">Mon évaluation du jury</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Note sur {GRADUATION_LIMITS.maxScore} et appréciation motivée. Vous
+        pouvez modifier votre évaluation jusqu'à la publication des résultats.
+      </p>
+      <div className="mt-4 space-y-3">
+        <label className="block text-xs text-muted-foreground">
+          Note (/20)
+          <input
+            type="number"
+            required
+            min={GRADUATION_LIMITS.minScore}
+            max={GRADUATION_LIMITS.maxScore}
+            step="0.25"
+            value={score}
+            onChange={(event) => setScore(event.target.value)}
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Appréciation
+          <textarea
+            required
+            maxLength={GRADUATION_LIMITS.appreciationMax}
+            value={appreciation}
+            onChange={(event) => setAppreciation(event.target.value)}
+            placeholder="Qualité du rapport, de la présentation et des réponses aux questions…"
+            className={`mt-1 ${textareaClass}`}
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy === "submit-evaluation"}
+          className={buttonClass}
+        >
+          {own ? "Mettre à jour mon évaluation" : "Enregistrer mon évaluation"}
+        </button>
       </div>
     </form>
   );
@@ -711,6 +783,15 @@ function GraduationDetailPage() {
           />
         )}
 
+        {capabilities.canEvaluate && (
+          <EvaluationForm
+            key={`${summary.id}:${detail.evaluations[0]?.updatedAt ?? "new"}`}
+            detail={detail}
+            busy={busy}
+            run={run}
+          />
+        )}
+
         {detail.jury.length > 0 && (
           <div className="h-fit rounded-xl border border-border bg-card p-5 shadow-sm">
             <h2 className="font-medium text-foreground">Composition du jury</h2>
@@ -727,6 +808,40 @@ function GraduationDetailPage() {
           </div>
         )}
       </div>
+
+      {detail.evaluations.length > 0 && (
+        <section className="mt-5 rounded-xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="font-medium text-foreground">
+            Évaluations enregistrées ({detail.evaluations.length} /{" "}
+            {detail.jury.length})
+          </h2>
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {detail.evaluations.map((evaluation) => (
+              <li key={evaluation.id} className="py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <span className="font-medium text-foreground">
+                      {evaluation.name}
+                    </span>{" "}
+                    <span className="text-xs text-muted-foreground">
+                      · {JURY_ROLE_LABELS[evaluation.role]}
+                    </span>
+                  </span>
+                  <span className="font-medium text-foreground">
+                    {evaluation.score}/20
+                  </span>
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  {evaluation.appreciation}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Enregistrée le {formatDate(evaluation.submittedAt, true)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {summary.result && (
         <section className="mt-5 rounded-xl border border-border bg-card p-5 shadow-sm">

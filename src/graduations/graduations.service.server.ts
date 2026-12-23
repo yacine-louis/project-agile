@@ -1,9 +1,10 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import {
   ForbiddenError,
   UnauthorizedError,
   assertCanAccessGraduation,
   assertCanAccessProject,
+  assertCanEvaluateGraduation,
   assertIsProjectMember,
   assertPermission,
 } from "~/auth/authorize.server";
@@ -50,6 +51,7 @@ import {
 } from "./graduation.constants";
 import {
   checkDossierVerification,
+  checkEvaluationSubmission,
   checkFinalDossier,
   checkJuryComposition,
   checkScheduleSlot,
@@ -62,6 +64,7 @@ import type {
   DownloadGraduationDocumentInput,
   GraduationIdInput,
   ScheduleGraduationInput,
+  SubmitEvaluationInput,
   SubmitFinalDossierInput,
   UnscheduleGraduationInput,
   VerifyDossierInput,
@@ -951,6 +954,80 @@ export async function unscheduleGraduation(
         juryUserIds: [],
       }),
     };
+  });
+}
+
+/**
+ * Jury member records or updates their individual score (/20) + appreciation.
+ * Only the assigned jury may evaluate, and only after the graduation is
+ * scheduled; one evaluation per jury member (upsert on resubmission).
+ */
+export async function submitEvaluation(
+  db: DB,
+  actor: PublicUser | null,
+  input: SubmitEvaluationInput,
+): Promise<GraduationMutationResult<GraduationDetailDTO>> {
+  if (!actor) throw new UnauthorizedError();
+  const ctx = await requireGraduationContext(db, actor, input.graduationId);
+  assertCanEvaluateGraduation(actor, ctx.juryUserIds);
+  const verdict = checkEvaluationSubmission(
+    ctx.graduation.status,
+    input.score,
+    input.appreciation,
+  );
+  if (!verdict.ok) return { ok: false, error: verdict.error };
+
+  return db.transaction((tx): GraduationMutationResult<GraduationDetailDTO> => {
+    const membership = tx
+      .select({ id: graduationJuryMembers.id })
+      .from(graduationJuryMembers)
+      .where(
+        and(
+          eq(graduationJuryMembers.graduationId, ctx.graduation.id),
+          eq(graduationJuryMembers.userId, actor.id),
+        ),
+      )
+      .get();
+    if (!membership) {
+      return {
+        ok: false,
+        error: "Vous ne faites pas partie du jury de cette graduation.",
+      };
+    }
+    const existing = tx
+      .select()
+      .from(graduationEvaluations)
+      .where(
+        and(
+          eq(graduationEvaluations.graduationId, ctx.graduation.id),
+          eq(graduationEvaluations.juryMemberId, membership.id),
+        ),
+      )
+      .get();
+    const now = new Date();
+    if (existing) {
+      tx.update(graduationEvaluations)
+        .set({
+          score: input.score,
+          appreciation: input.appreciation,
+          updatedAt: now,
+        })
+        .where(eq(graduationEvaluations.id, existing.id))
+        .run();
+    } else {
+      tx.insert(graduationEvaluations)
+        .values({
+          id: crypto.randomUUID(),
+          graduationId: ctx.graduation.id,
+          juryMemberId: membership.id,
+          score: input.score,
+          appreciation: input.appreciation,
+          submittedAt: now,
+          updatedAt: now,
+        })
+        .run();
+    }
+    return { ok: true, data: buildDetailSync(tx, actor, ctx) };
   });
 }
 

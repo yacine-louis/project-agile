@@ -11,6 +11,7 @@ import {
   downloadGraduationDocumentSchema,
   graduationIdSchema,
   scheduleGraduationSchema,
+  submitEvaluationSchema,
   submitFinalDossierSchema,
   unscheduleGraduationSchema,
   verifyDossierSchema,
@@ -84,6 +85,17 @@ export const unscheduleGraduationFn = createServerFn({ method: "POST" })
         "./graduations.service.server"
       );
       return unscheduleGraduation(await database(), await requireActor(), data);
+    },
+  );
+
+export const submitEvaluationFn = createServerFn({ method: "POST" })
+  .validator(submitEvaluationSchema)
+  .handler(
+    async ({ data }): Promise<GraduationMutationResult<GraduationDetailDTO>> => {
+      const { submitEvaluation } = await import(
+        "./graduations.service.server"
+      );
+      return submitEvaluation(await database(), await requireActor(), data);
     },
   );
 
