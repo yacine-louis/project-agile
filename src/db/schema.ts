@@ -4,6 +4,7 @@ import {
   sqliteTable,
   text,
   integer,
+  real,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { ROLES } from "../auth/roles";
@@ -16,6 +17,11 @@ import {
   MEETING_STATUSES,
   MILESTONE_STATUSES,
 } from "../projects/project.constants";
+import {
+  GRADUATION_RESULTS,
+  GRADUATION_STATUSES,
+  JURY_ROLES,
+} from "../graduations/graduation.constants";
 
 export const users = sqliteTable("users", {
   id: text("id")
@@ -432,6 +438,131 @@ export const projectComments = sqliteTable(
   (table) => [index("project_comments_assignment_idx").on(table.assignmentId)],
 );
 
+/**
+ * Module 5 — soutenances de fin d'études (une par affectation / projet).
+ *
+ * Le dossier final référence les versions acceptées des livrables du Module 4
+ * (`report_document_id`, `presentation_document_id`) ; la vérification par le
+ * responsable, la planification (date, durée, salle) et la publication du
+ * résultat sont tracées sur la même ligne.
+ */
+export const graduations = sqliteTable(
+  "graduations",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .unique()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    status: text("status", { enum: GRADUATION_STATUSES })
+      .notNull()
+      .default("draft"),
+    reportDocumentId: text("report_document_id").references(
+      () => projectDocuments.id,
+      { onDelete: "set null" },
+    ),
+    presentationDocumentId: text("presentation_document_id").references(
+      () => projectDocuments.id,
+      { onDelete: "set null" },
+    ),
+    repositoryUrl: text("repository_url"),
+    jiraBoardUrl: text("jira_board_url"),
+    notes: text("notes").notNull().default(""),
+    submittedBy: text("submitted_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    submittedAt: integer("submitted_at", { mode: "timestamp_ms" }),
+    dossierVerifiedBy: text("dossier_verified_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    dossierVerifiedAt: integer("dossier_verified_at", { mode: "timestamp_ms" }),
+    dossierCorrectionComment: text("dossier_correction_comment"),
+    scheduledAt: integer("scheduled_at", { mode: "timestamp_ms" }),
+    durationMinutes: integer("duration_minutes").notNull().default(60),
+    room: text("room"),
+    deliberation: text("deliberation"),
+    finalGrade: real("final_grade"),
+    result: text("result", { enum: GRADUATION_RESULTS }),
+    publishedBy: text("published_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index("graduations_status_scheduled_idx").on(table.status, table.scheduledAt),
+    index("graduations_room_scheduled_idx").on(table.room, table.scheduledAt),
+  ],
+);
+
+/** Membres du jury d'une soutenance (président, encadrant, examinateurs). */
+export const graduationJuryMembers = sqliteTable(
+  "graduation_jury_members",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    graduationId: text("graduation_id")
+      .notNull()
+      .references(() => graduations.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: JURY_ROLES }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("graduation_jury_graduation_user_unique").on(
+      table.graduationId,
+      table.userId,
+    ),
+    uniqueIndex("graduation_jury_graduation_role_unique")
+      .on(table.graduationId, table.role)
+      .where(sql`role in ('president', 'supervisor')`),
+    index("graduation_jury_user_idx").on(table.userId),
+  ],
+);
+
+/** Évaluation individuelle d'un membre du jury (note sur 20 + appréciation). */
+export const graduationEvaluations = sqliteTable(
+  "graduation_evaluations",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    graduationId: text("graduation_id")
+      .notNull()
+      .references(() => graduations.id, { onDelete: "cascade" }),
+    juryMemberId: text("jury_member_id")
+      .notNull()
+      .references(() => graduationJuryMembers.id, { onDelete: "cascade" }),
+    score: real("score").notNull(),
+    appreciation: text("appreciation").notNull(),
+    submittedAt: integer("submitted_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("graduation_evaluations_graduation_jury_unique").on(
+      table.graduationId,
+      table.juryMemberId,
+    ),
+    index("graduation_evaluations_graduation_idx").on(table.graduationId),
+  ],
+);
+
 export const relations = defineRelations({
   users,
   sessions,
@@ -445,4 +576,7 @@ export const relations = defineRelations({
   projectDocuments,
   projectMeetings,
   projectComments,
+  graduations,
+  graduationJuryMembers,
+  graduationEvaluations,
 });
