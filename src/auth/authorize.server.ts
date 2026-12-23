@@ -1,10 +1,13 @@
 import {
   PERMISSION_LABELS,
+  canAccessGraduation,
   canAccessProject,
+  canEvaluateGraduation,
   canManageOwnSubject,
   canSuperviseProject,
   hasPermission,
   isProjectMember,
+  type GraduationAccess,
   type Permission,
   type PermissionSubject,
 } from "./permissions";
@@ -107,5 +110,27 @@ export function assertIsProjectMember(
     throw new ForbiddenError(
       "Vous n'appartenez pas à l'équipe de ce projet de fin d'études.",
     );
+  }
+}
+
+/** Module 5 — access to a graduation requires a role AND an ownership relation. */
+export function assertCanAccessGraduation(
+  user: PermissionSubject,
+  graduation: GraduationAccess,
+): void {
+  if (!canAccessGraduation(user, graduation)) {
+    throw new ForbiddenError(
+      "Vous n'êtes pas autorisé à consulter cette graduation.",
+    );
+  }
+}
+
+/** Module 5 — only members of the assigned jury may evaluate a graduation. */
+export function assertCanEvaluateGraduation(
+  user: PermissionSubject,
+  juryUserIds: readonly string[],
+): void {
+  if (!canEvaluateGraduation(user, juryUserIds)) {
+    throw new ForbiddenError("Vous ne faites pas partie du jury de cette graduation.");
   }
 }

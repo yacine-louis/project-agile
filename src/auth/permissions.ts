@@ -233,3 +233,42 @@ export function isProjectMember(
 ): boolean {
   return hasPermission(user.role, "projects:readOwn") && memberIds.includes(user.id);
 }
+
+export interface GraduationAccess {
+  teamMemberIds: readonly string[];
+  juryUserIds: readonly string[];
+  supervisorId: string | null;
+}
+
+/**
+ * Ownership rule for Module 5: the PFE manager sees all graduations, a student
+ * only their team's, an assigned jury member only their assigned graduation,
+ * and an assigned supervisor (with `projects:readSupervised`) their project's.
+ */
+export function canAccessGraduation(
+  user: PermissionSubject,
+  graduation: GraduationAccess,
+): boolean {
+  if (hasPermission(user.role, "defenses:manage")) return true;
+  if (
+    hasPermission(user.role, "defenses:submitFinalOwn") &&
+    graduation.teamMemberIds.includes(user.id)
+  ) {
+    return true;
+  }
+  if (canEvaluateGraduation(user, graduation.juryUserIds)) return true;
+  return (
+    hasPermission(user.role, "projects:readSupervised") &&
+    graduation.supervisorId === user.id
+  );
+}
+
+/** Module 5 — jury evaluation is restricted to members assigned to that jury. */
+export function canEvaluateGraduation(
+  user: PermissionSubject,
+  juryUserIds: readonly string[],
+): boolean {
+  return (
+    hasPermission(user.role, "defenses:evaluate") && juryUserIds.includes(user.id)
+  );
+}
