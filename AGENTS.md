@@ -5,11 +5,12 @@ Context for AI agents picking up this project. Read this before making changes.
 ## What this is
 
 **UniPFE** is a PFE (final-year project) management application built with
-TanStack Start. It implements Modules 1–4: authentication and role-based access,
-subject proposals, teams/applications/assignments, and project monitoring with
-milestones, versioned deliverables, meetings, and comments. Modules 5–6 are
-future work; see `docs/README.md` and `docs/module4-report.md` for the current
-feature map and handoff notes.
+TanStack Start. It implements Modules 1–5: authentication and role-based access,
+subject proposals, teams/applications/assignments, project monitoring
+(milestones, versioned deliverables, meetings, comments), and graduations/defenses
+(final dossier verification, scheduling/jury, evaluations, result publication).
+Module 6 is future work; see `docs/README.md` and `docs/module5-report.md` for the
+current feature map and handoff notes.
 
 This file describes the current implementation and development conventions.
 Keep it accurate when the stack or implemented modules change.
@@ -59,10 +60,10 @@ pnpm db:up        # drizzle-kit up
 
 Tests use **Vitest** (`vitest.config.ts`, separate from `vite.config.ts` so
 tests skip the Start/Nitro/env plugins); co-located `*.test.ts` files under
-`src/` cover Modules 1–4, including auth/RBAC, profiles, subjects, teams,
-applications, assignments, and project monitoring. There is still **no linter
-or formatter** configured. Verify changes with `pnpm test` and `pnpm build`
-(includes `tsc --noEmit`, which also typechecks the test files).
+`src/` cover Modules 1–5, including auth/RBAC, profiles, subjects, teams,
+applications, assignments, project monitoring, and graduations/defenses. There
+is still **no linter or formatter** configured. Verify changes with `pnpm test`
+and `pnpm build` (includes `tsc --noEmit`, which also typechecks the test files).
 
 ## Environment variables (important)
 
@@ -102,8 +103,9 @@ src/
   applications/         # Module 3: applications and review
   assignments/          # Module 3: allocations and supervisor assignment
   projects/             # Module 4: milestones, documents, meetings, comments
+  graduations/          # Module 5: final dossier, scheduling/jury, evaluations, results
   db/
-    schema.ts           # Drizzle schema and relations for Modules 1–4
+    schema.ts           # Drizzle schema and relations for Modules 1–5
     client.ts           # drizzle + better-sqlite3 singleton; enables foreign_keys
   lib/utils.ts          # cn() helper
   styles/app.css        # Tailwind 4 theme and global styles

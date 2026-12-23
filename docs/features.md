@@ -229,3 +229,50 @@ UI: `/dashboard/projects` (`src/routes/dashboard/projects/index.tsx`),
 
 Tests: `src/projects/projects.service.test.ts` (11 tests). Full details and
 Modules 5–6 handoff notes: [module4-report.md](./module4-report.md).
+
+---
+
+## Module 5 — Gestion des soutenances (dossier final, jury, résultats)
+
+All new Module 5 code/routes use the `graduation` naming. Existing RBAC IDs keep the `defenses:*` prefix.
+
+### Dépôt final & vérification du dossier
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Student team submits final dossier (report + presentation). | `submitFinalDossierFn` (`POST`, `defenses:submitFinalOwn` + team member + project access). Selects accepted Module 4 `report` and `presentation` versions; optional `repositoryUrl`, `jiraBoardUrl`, `notes`. |
+| Dossier completeness is checked. | Service requires assigned supervisor, both selected documents accepted and of correct type, same project, and no non-accepted deliverables pending review. |
+| Manager verifies or requests correction. | `verifyDossierFn` (`POST`, `defenses:manage`): `submitted/correction_requested -> ready` or `-> correction_requested`; correction requires a mandatory comment. |
+| Verified dossier is frozen until correction cycle. | Resubmission blocked once `ready` (and later states except correction flow rules). |
+
+### Planification des soutenances
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Manager schedules date, duration, room and jury. | `scheduleGraduationFn` (`POST`, `defenses:manage`) with UTC `YYYY-MM-DDTHH:mm` slot, duration 15–240 min, room required. |
+| Jury composition is validated. | ≥3 distinct active non-student members; exactly 1 president, exactly 1 supervisor matching project supervisor, ≥1 examiner. |
+| Conflicts are prevented. | `findScheduleConflicts` blocks room/jury-member/student-team overlaps (half-open intervals). |
+| Planning can be cancelled before evaluations. | `unscheduleGraduationFn` (`POST`, `defenses:manage`) clears schedule/jury and returns to `ready`; blocked when evaluations exist. |
+
+### Évaluation des jurys
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Assigned jury members consult dossier and evaluate. | `getGraduationFn` / `downloadGraduationDocumentFn` enforce graduation access; jury-only users can download only submitted report/presentation. |
+| Individual evaluation recorded. | `submitEvaluationFn` (`POST`, `defenses:evaluate` + assigned jury member): score 0–20 and mandatory appreciation, only when `scheduled`. One evaluation per jury member, upsert on resubmission. |
+| Evaluation privacy. | Manager sees all evaluations; jury member sees only their own; other actors do not see jury scores. |
+
+### Publication des résultats
+
+| Acceptance criterion | Implementation |
+| --- | --- |
+| Manager publishes deliberation/results. | `publishGraduationResultsFn` (`POST`, `defenses:publishResults`), only when scheduled and every jury member evaluated; deliberation required. |
+| Final result computed server-side. | Average /20 from jury scores; `admitted` if average >= 10 else `rejected`; stores final grade, result, deliberation, publisher, timestamp, status `published`. |
+| Results hidden until publication. | Average/result/deliberation exposed only after `published`; list/detail show published outcome. |
+
+UI: `/dashboard/graduations` (`src/routes/dashboard/graduations/index.tsx`),
+`/dashboard/graduations/$graduationId` (`src/routes/dashboard/graduations/$graduationId.tsx`).
+
+Tests: `src/graduations/graduations.logic.test.ts`,
+`src/graduations/graduations.schemas.test.ts`,
+`src/graduations/graduations.service.test.ts`. Details: [module5-report.md](./module5-report.md).

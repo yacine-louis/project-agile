@@ -304,3 +304,34 @@ Defined in `src/projects/projects.functions.ts` with Valibot strict schemas in
   and `/dashboard/projects/$projectId`
   (`src/routes/dashboard/projects/$projectId.tsx`), guarded by
   `requireAnyPermissionRoute`.
+
+---
+
+# API Model — Module 5 (Gestion des soutenances)
+
+Defined in `src/graduations/graduations.functions.ts` with strict Valibot schemas in
+`src/graduations/graduations.schemas.ts` and service logic in
+`src/graduations/graduations.service.server.ts`.
+
+## Endpoints
+
+| Server function | HTTP | Permission / ownership guard | Input schema | Output |
+| --- | --- | --- | --- | --- |
+| `listGraduationsFn` | `GET` | accessible graduations by role/ownership | — | `GraduationSummaryDTO[]` |
+| `getGraduationFn` | `GET` | `canAccessGraduation` | `graduationIdSchema` | `GraduationDetailDTO` |
+| `submitFinalDossierFn` | `POST` | `defenses:submitFinalOwn` + team member | `submitFinalDossierSchema` | `GraduationMutationResult<GraduationDetailDTO>` |
+| `verifyDossierFn` | `POST` | `defenses:manage` | `verifyDossierSchema` | `GraduationMutationResult<GraduationDetailDTO>` |
+| `scheduleGraduationFn` | `POST` | `defenses:manage` | `scheduleGraduationSchema` | `GraduationMutationResult<GraduationDetailDTO>` |
+| `unscheduleGraduationFn` | `POST` | `defenses:manage` | `unscheduleGraduationSchema` | `GraduationMutationResult<GraduationDetailDTO>` |
+| `submitEvaluationFn` | `POST` | `defenses:evaluate` + assigned jury member | `submitEvaluationSchema` | `GraduationMutationResult<GraduationDetailDTO>` |
+| `publishGraduationResultsFn` | `POST` | `defenses:publishResults` | `publishGraduationResultsSchema` | `GraduationMutationResult<GraduationDetailDTO>` |
+| `downloadGraduationDocumentFn` | `GET` | `canAccessGraduation` (+ jury dossier restriction) | `downloadGraduationDocumentSchema` | `DownloadableDocumentDTO \| null` |
+
+## Notes
+
+- `scheduledAt` uses `YYYY-MM-DDTHH:mm` and is interpreted as UTC.
+- `submitFinalDossierFn` accepts selected accepted Module 4 report/presentation document IDs (no duplicate upload).
+- `scheduleGraduationFn` replaces jury composition atomically and rejects room/jury/team conflicts.
+- `submitEvaluationFn` upserts one evaluation per jury member; score is 0–20.
+- `publishGraduationResultsFn` requires deliberation and all jury evaluations; average/result are computed server-side.
+- UI routes: `/dashboard/graduations` and `/dashboard/graduations/$graduationId`.
