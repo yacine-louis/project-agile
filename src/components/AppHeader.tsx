@@ -77,6 +77,13 @@ export function AppHeader({
         hasPermission(user.role, "projects:readAll"),
     },
     {
+      to: "/dashboard/statistics",
+      label: "Statistiques",
+      visible:
+        hasPermission(user.role, "statistics:read") ||
+        hasPermission(user.role, "statistics:readSupervised"),
+    },
+    {
       to: "/dashboard/graduations",
       label: "Soutenances",
       visible:

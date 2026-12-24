@@ -372,6 +372,13 @@ function Page() {
           <GraduationCap className="size-4 text-primary" aria-hidden />
           Gestion des soutenances
         </Link>
+        <Link
+          to="/dashboard/statistics"
+          className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+        >
+          <ClipboardCheck className="size-4 text-primary" aria-hidden />
+          Statistiques et exports
+        </Link>
       </div>
     </div>
   );
