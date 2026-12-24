@@ -1,5 +1,11 @@
 ﻿import { Link, createFileRoute } from "@tanstack/react-router";
-import { ClipboardList, FolderKanban, Library, Users } from "lucide-react";
+import {
+  ClipboardList,
+  FolderKanban,
+  GraduationCap,
+  Library,
+  Users,
+} from "lucide-react";
 import { requireUser } from "~/auth/requireUser";
 import { RoleHome } from "~/components/RoleHome";
 
@@ -45,6 +51,13 @@ function Page() {
       >
         <FolderKanban className="size-4 text-primary" aria-hidden />
         Suivi de mon PFE
+      </Link>
+      <Link
+        to="/dashboard/graduations"
+        className="ml-3 mt-6 inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm hover:bg-accent"
+      >
+        <GraduationCap className="size-4 text-primary" aria-hidden />
+        Ma soutenance
       </Link>
     </div>
   );

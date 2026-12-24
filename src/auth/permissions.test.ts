@@ -3,7 +3,9 @@ import {
   PERMISSION_LABELS,
   PERMISSIONS,
   ROLE_PERMISSIONS,
+  canAccessGraduation,
   canAccessProject,
+  canEvaluateGraduation,
   canManageOwnSubject,
   hasPermission,
   permissionsForRole,
@@ -151,5 +153,40 @@ describe("canAccessProject — assigned projects only", () => {
     const unassigned = { supervisorId: null, memberIds: [] as string[] };
     expect(canAccessProject({ id: "sup1", role: "supervisor" }, unassigned)).toBe(false);
     expect(canAccessProject({ id: "boss", role: "responsable" }, unassigned)).toBe(true);
+  });
+});
+
+describe("Module 5 graduation ownership", () => {
+  const graduation = {
+    teamMemberIds: ["stu1", "stu2"],
+    juryUserIds: ["t1", "sup1"],
+    supervisorId: "sup1",
+  };
+
+  it("canEvaluateGraduation allows only assigned teachers/supervisors", () => {
+    expect(canEvaluateGraduation({ id: "t1", role: "teacher" }, graduation.juryUserIds)).toBe(true);
+    expect(canEvaluateGraduation({ id: "sup1", role: "supervisor" }, graduation.juryUserIds)).toBe(true);
+    expect(canEvaluateGraduation({ id: "t2", role: "teacher" }, graduation.juryUserIds)).toBe(false);
+    expect(canEvaluateGraduation({ id: "stu1", role: "student" }, graduation.teamMemberIds)).toBe(false);
+    expect(canEvaluateGraduation({ id: "boss", role: "responsable" }, graduation.juryUserIds)).toBe(false);
+  });
+
+  it("canAccessGraduation allows manager, team students, assigned jury and supervisor", () => {
+    expect(canAccessGraduation({ id: "boss", role: "responsable" }, graduation)).toBe(true);
+    expect(canAccessGraduation({ id: "stu1", role: "student" }, graduation)).toBe(true);
+    expect(canAccessGraduation({ id: "t1", role: "teacher" }, graduation)).toBe(true);
+    expect(canAccessGraduation({ id: "sup1", role: "supervisor" }, graduation)).toBe(true);
+  });
+
+  it("canAccessGraduation rejects unrelated users", () => {
+    expect(canAccessGraduation({ id: "stu3", role: "student" }, graduation)).toBe(false);
+    expect(canAccessGraduation({ id: "t2", role: "teacher" }, graduation)).toBe(false);
+    expect(canAccessGraduation({ id: "sup2", role: "supervisor" }, graduation)).toBe(false);
+    expect(
+      canAccessGraduation(
+        { id: "sup2", role: "supervisor" },
+        { ...graduation, supervisorId: null },
+      ),
+    ).toBe(false);
   });
 });

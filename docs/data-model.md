@@ -209,3 +209,39 @@ erDiagram
   history is preserved.
 * Review decisions (`accepted` / `revision_requested`) and comment
   acknowledgements (`addressed = true`) are one-way per record.
+
+---
+
+# Data Model — Module 5 (Gestion des soutenances)
+
+Source of truth: `src/db/schema.ts`. Migration:
+`drizzle/migrations/20261223100000_graduation_module5/migration.sql`
+(additive). A graduation is owned by a Module 3 assignment (`projectId === assignments.id`).
+
+## Entity–Relationship diagram
+
+```mermaid
+erDiagram
+    ASSIGNMENTS ||--o| GRADUATIONS : "defends"
+    GRADUATIONS ||--o{ GRADUATION_JURY_MEMBERS : "has jury"
+    GRADUATIONS ||--o{ GRADUATION_EVALUATIONS : "receives"
+    GRADUATION_JURY_MEMBERS ||--o| GRADUATION_EVALUATIONS : "submits"
+    PROJECT_DOCUMENTS |o--o{ GRADUATIONS : "report/presentation"
+```
+
+## Tables added
+
+| Table | Key columns | Constraints / indexes |
+| --- | --- | --- |
+| `graduations` | `id` PK, `assignment_id` → `assignments.id` (cascade, unique), `status` (`draft`/`submitted`/`correction_requested`/`ready`/`scheduled`/`published`), dossier refs `report_document_id`/`presentation_document_id` → `project_documents.id` (set null), repo/Jira/notes, submission/verification fields, `scheduled_at`, `duration_minutes`, `room`, `deliberation`, `final_grade`, `result` (`admitted`/`rejected`), `published_by`/`published_at`, timestamps | unique `graduations_assignment_unique`; indexes by assignment/status/scheduled |
+| `graduation_jury_members` | `id` PK, `graduation_id` → `graduations.id` (cascade), `user_id` → `users.id` (cascade), `role` (`president`/`supervisor`/`examiner`), `created_at` | unique member per graduation; unique president per graduation; unique supervisor per graduation |
+| `graduation_evaluations` | `id` PK, `graduation_id` → `graduations.id` (cascade), `jury_member_id` → `graduation_jury_members.id` (cascade), `score` (0–20), `appreciation`, `submitted_at`, `updated_at` | unique evaluation per jury member |
+
+## Invariants
+
+- Graduation row is lazily created for an accessible assigned project.
+- Dossier submission requires accepted report+presentation versions from the same project and no non-accepted deliverables pending review.
+- Jury must contain >=3 distinct active non-student members, exactly 1 president, exactly 1 supervisor matching the project supervisor, >=1 examiner.
+- Scheduling conflicts are blocked for room, jury member, or same student team (half-open intervals).
+- One evaluation per jury member; resubmission updates score/appreciation. Publication requires all jury evaluations + deliberation; result is computed server-side (`average >= 10 => admitted`).
+- Result/average/deliberation are visible only after publication.

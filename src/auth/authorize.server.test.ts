@@ -9,7 +9,9 @@ vi.mock("./session.server", () => ({ getSessionUser }));
 const {
   assertPermission,
   assertRole,
+  assertCanAccessGraduation,
   assertCanAccessProject,
+  assertCanEvaluateGraduation,
   assertCanManageOwnSubject,
   requirePermission,
   ForbiddenError,
@@ -84,6 +86,41 @@ describe("ownership assertions", () => {
     ).toThrow(ForbiddenError);
     expect(() =>
       assertCanAccessProject({ id: "stu2", role: "student" }, project),
+    ).toThrow(ForbiddenError);
+  });
+
+  it("assertCanAccessGraduation enforces graduation ownership", () => {
+    const graduation = {
+      teamMemberIds: ["stu1"],
+      juryUserIds: ["t1"],
+      supervisorId: "sup1",
+    };
+    expect(() =>
+      assertCanAccessGraduation({ id: "stu1", role: "student" }, graduation),
+    ).not.toThrow();
+    expect(() =>
+      assertCanAccessGraduation({ id: "t1", role: "teacher" }, graduation),
+    ).not.toThrow();
+    expect(() =>
+      assertCanAccessGraduation({ id: "boss", role: "responsable" }, graduation),
+    ).not.toThrow();
+    expect(() =>
+      assertCanAccessGraduation({ id: "stu2", role: "student" }, graduation),
+    ).toThrow(ForbiddenError);
+    expect(() =>
+      assertCanAccessGraduation({ id: "t2", role: "teacher" }, graduation),
+    ).toThrow(ForbiddenError);
+  });
+
+  it("assertCanEvaluateGraduation requires jury membership", () => {
+    expect(() =>
+      assertCanEvaluateGraduation({ id: "t1", role: "teacher" }, ["t1", "sup1"]),
+    ).not.toThrow();
+    expect(() =>
+      assertCanEvaluateGraduation({ id: "t2", role: "teacher" }, ["t1", "sup1"]),
+    ).toThrow(ForbiddenError);
+    expect(() =>
+      assertCanEvaluateGraduation({ id: "boss", role: "responsable" }, ["t1"]),
     ).toThrow(ForbiddenError);
   });
 });
