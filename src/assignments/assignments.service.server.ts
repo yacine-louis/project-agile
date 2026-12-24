@@ -9,6 +9,7 @@ import {
   teams,
   users,
 } from "~/db/schema";
+import { notifyUsersSync } from "~/notifications/notifications.service.server";
 import {
   SUPERVISOR_ROLES,
   type AssignmentDTO,
@@ -282,6 +283,30 @@ export async function assignSupervisor(
 
     const updated = fetchAssignmentSync(tx, assignment.id);
     if (!updated) return { ok: false, error: "Affectation introuvable." };
+    notifyUsersSync(
+      tx,
+      [updated.supervisorId],
+      {
+        type: "supervisor_assigned",
+        title: `Encadrement assigné : ${updated.subjectTitle}`,
+        body: `Vous êtes encadrant du projet « ${updated.subjectTitle} » de l'équipe « ${updated.teamName} ».`,
+        link: "/dashboard/projects",
+      },
+      now,
+    );
+    notifyUsersSync(
+      tx,
+      updated.members.map((member) => member.userId),
+      {
+        type: "supervisor_assigned",
+        title: `Encadrant affecté : ${updated.subjectTitle}`,
+        body: `L'encadrant du projet « ${updated.subjectTitle} » a été affecté${
+          updated.supervisorName ? ` : ${updated.supervisorName}` : ""
+        }.`,
+        link: "/dashboard/projects",
+      },
+      now,
+    );
     return { ok: true, assignment: updated };
   });
 }

@@ -8,6 +8,7 @@ interface NavItem {
   to: string;
   label: string;
   visible: boolean;
+  badge?: number;
 }
 
 const navLinkClass =
@@ -17,9 +18,21 @@ const navLinkActiveProps = {
     "rounded-md bg-primary/10 px-2.5 py-1.5 text-sm font-medium text-primary",
 };
 
-export function AppHeader({ user }: { user: PublicUser }) {
+export function AppHeader({
+  user,
+  unreadCount = 0,
+}: {
+  user: PublicUser;
+  unreadCount?: number;
+}) {
   const navItems: NavItem[] = [
     { to: "/dashboard", label: "Tableau de bord", visible: true },
+    {
+      to: "/dashboard/notifications",
+      label: "Notifications",
+      visible: hasPermission(user.role, "notifications:readOwn"),
+      badge: unreadCount,
+    },
     {
       to: "/dashboard/catalogue",
       label: "Catalogue",
@@ -122,7 +135,14 @@ export function AppHeader({ user }: { user: PublicUser }) {
                 activeProps={navLinkActiveProps}
                 activeOptions={{ exact: item.to === "/dashboard" }}
               >
-                {item.label}
+                <span className="inline-flex items-center gap-1.5">
+                  {item.label}
+                  {item.badge && item.badge > 0 ? (
+                    <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  ) : null}
+                </span>
               </Link>
             ))}
         </nav>
