@@ -4,6 +4,7 @@ import type { PublicUser } from "~/auth/roles";
 import type { DB } from "~/db/client";
 import { teamInvitations, teamMembers, teams, users } from "~/db/schema";
 import { applications, assignments, subjects } from "~/db/schema";
+import { notifyUsersSync } from "~/notifications/notifications.service.server";
 import {
   TEAM_MAX_MEMBERS,
   type InvitationMutationResult,
@@ -444,6 +445,17 @@ export async function inviteStudent(
     if (!invitation) {
       return { ok: false, error: "Invitation introuvable après création." };
     }
+    notifyUsersSync(
+      tx,
+      [invitee.id],
+      {
+        type: "invitation_received",
+        title: `Invitation d'équipe : ${team.name}`,
+        body: `${user.name} vous invite à rejoindre l'équipe « ${team.name} » pour un PFE.`,
+        link: "/dashboard/my-team",
+      },
+      now,
+    );
     return { ok: true, invitation };
   });
 }
@@ -515,6 +527,20 @@ export async function respondToInvitation(
 
     const updated = fetchInvitationSync(tx, invitation.id);
     if (!updated) return { ok: false, error: "Invitation introuvable." };
+    const accepted = input.decision === "accepted";
+    notifyUsersSync(
+      tx,
+      [invitation.inviterId],
+      {
+        type: "invitation_response",
+        title: `${accepted ? "Invitation acceptée" : "Invitation refusée"} : ${team.name}`,
+        body: accepted
+          ? `${user.name} a accepté votre invitation à rejoindre l'équipe « ${team.name} ».`
+          : `${user.name} a refusé votre invitation à rejoindre l'équipe « ${team.name} ».`,
+        link: "/dashboard/my-team",
+      },
+      now,
+    );
     return { ok: true, invitation: updated };
   });
 }

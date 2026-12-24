@@ -32,6 +32,8 @@ import {
   DELIVERABLE_TYPE_LABELS,
   type DownloadableDocumentDTO,
 } from "~/projects/project.constants";
+import { notifyUsersSync } from "~/notifications/notifications.service.server";
+import { formatNotificationDateTime } from "~/notifications/notifications.logic";
 import {
   diskDocumentStorage,
   encodeBase64,
@@ -39,6 +41,7 @@ import {
 } from "~/projects/documentStorage.server";
 import {
   GRADUATION_LIMITS,
+  GRADUATION_RESULT_LABELS,
   type GraduationCapabilities,
   GraduationCandidateDocumentDTO,
   GraduationDetailDTO,
@@ -681,6 +684,26 @@ export async function submitFinalDossier(
   });
   if (!check.ok) return { ok: false, error: check.error };
 
+  db.transaction((tx) => {
+    const managers = tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.role, "responsable"), eq(users.isActive, true)))
+      .all()
+      .map((manager) => manager.id);
+    notifyUsersSync(
+      tx,
+      managers,
+      {
+        type: "dossier_submitted",
+        title: `Dossier de soutenance déposé : ${check.data.row.subjectTitle}`,
+        body: `L'équipe « ${check.data.row.teamName} » a déposé son dossier final pour « ${check.data.row.subjectTitle} ».`,
+        link: `/dashboard/graduations/${check.data.graduation.id}`,
+      },
+      new Date(),
+    );
+  });
+
   return {
     ok: true,
     data: db.transaction((tx) => buildDetailSync(tx, user, check.data)),
@@ -718,6 +741,22 @@ export async function verifyDossier(
       .where(eq(graduations.id, ctx.graduation.id))
       .returning()
       .all();
+    const verified = input.decision === "verified";
+    notifyUsersSync(
+      tx,
+      ctx.memberIds,
+      {
+        type: verified ? "dossier_verified" : "dossier_correction_requested",
+        title: `${verified ? "Dossier vérifié" : "Correction du dossier demandée"} : ${ctx.row.subjectTitle}`,
+        body: verified
+          ? `Votre dossier de soutenance pour « ${ctx.row.subjectTitle} » a été vérifié.`
+          : `Votre dossier de soutenance pour « ${ctx.row.subjectTitle} » doit être corrigé${
+              comment ? ` : ${comment}` : "."
+            }`,
+        link: `/dashboard/graduations/${ctx.graduation.id}`,
+      },
+      now,
+    );
     return row;
   });
   return {
@@ -913,6 +952,19 @@ export async function scheduleGraduation(
       .where(eq(graduations.id, graduation.id))
       .returning()
       .all();
+    notifyUsersSync(
+      tx,
+      [...ctx.memberIds, ...candidate.juryUserIds].filter(
+        (id) => id !== user.id,
+      ),
+      {
+        type: "graduation_scheduled",
+        title: `Soutenance planifiée : ${ctx.row.subjectTitle}`,
+        body: `La soutenance de l'équipe « ${ctx.row.teamName} » pour « ${ctx.row.subjectTitle} » est prévue le ${formatNotificationDateTime(scheduledAt)} en salle ${input.room}.`,
+        link: `/dashboard/graduations/${graduation.id}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: buildDetailSync(tx, user, {
@@ -965,6 +1017,17 @@ export async function unscheduleGraduation(
       .where(eq(graduations.id, ctx.graduation.id))
       .returning()
       .all();
+    notifyUsersSync(
+      tx,
+      [...ctx.memberIds, ...ctx.juryUserIds].filter((id) => id !== user.id),
+      {
+        type: "graduation_unscheduled",
+        title: `Soutenance annulée : ${ctx.row.subjectTitle}`,
+        body: `La soutenance de l'équipe « ${ctx.row.teamName} » pour « ${ctx.row.subjectTitle} » a été annulée.`,
+        link: `/dashboard/graduations/${ctx.graduation.id}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: buildDetailSync(tx, user, {
@@ -1029,6 +1092,17 @@ export async function publishGraduationResults(
       .where(eq(graduations.id, ctx.graduation.id))
       .returning()
       .all();
+    notifyUsersSync(
+      tx,
+      [...ctx.memberIds, ...ctx.juryUserIds].filter((id) => id !== user.id),
+      {
+        type: "graduation_result_published",
+        title: `Résultats publiés : ${ctx.row.subjectTitle}`,
+        body: `Les résultats de la soutenance de l'équipe « ${ctx.row.teamName} » sont publiés : ${GRADUATION_RESULT_LABELS[computed.data.result]} (moyenne ${computed.data.averageScore}/20).`,
+        link: `/dashboard/graduations/${ctx.graduation.id}`,
+      },
+      now,
+    );
 
     return {
       ok: true,
