@@ -6,6 +6,7 @@ import {
 import type { PublicUser } from "~/auth/roles";
 import type { DB } from "~/db/client";
 import { subjects, users } from "~/db/schema";
+import { notifyUsersSync } from "~/notifications/notifications.service.server";
 import {
   SUBJECT_STATUS_LABELS,
   type PublishedCatalog,
@@ -278,7 +279,12 @@ export async function validateSubject(
 ): Promise<SubjectMutationResult> {
   const user = assertPermission(actor, "subjects:validate");
   const existing = await db
-    .select({ id: subjects.id, status: subjects.status })
+    .select({
+      id: subjects.id,
+      title: subjects.title,
+      status: subjects.status,
+      proposedBy: subjects.proposedBy,
+    })
     .from(subjects)
     .where(eq(subjects.id, input.id))
     .limit(1);
@@ -312,6 +318,25 @@ export async function validateSubject(
   if (!updated[0]) {
     return { ok: false, error: "Cette proposition a déjà été traitée." };
   }
+
+  const accepted = input.decision === "accepted";
+  notifyUsersSync(
+    db,
+    [existing[0].proposedBy],
+    {
+      type: accepted ? "subject_validated" : "subject_rejected",
+      title: `${accepted ? "Sujet accepté" : "Sujet rejeté"} : ${existing[0].title}`,
+      body: accepted
+        ? `Votre proposition de sujet « ${existing[0].title} » a été acceptée${
+            comment ? ` (commentaire : ${comment})` : ""
+          }.`
+        : `Votre proposition de sujet « ${existing[0].title} » a été rejetée${
+            comment ? ` (motif : ${comment})` : ""
+          }.`,
+      link: "/dashboard/my-subjects",
+    },
+    now,
+  );
 
   const proposal = await fetchProposalById(db, input.id);
   if (!proposal) return { ok: false, error: "Proposition introuvable." };

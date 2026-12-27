@@ -26,6 +26,11 @@ import {
   teams,
   users,
 } from "~/db/schema";
+import { notifyUsersSync } from "~/notifications/notifications.service.server";
+import {
+  formatNotificationDate,
+  formatNotificationDateTime,
+} from "~/notifications/notifications.logic";
 import {
   DELIVERABLE_TYPE_LABELS,
   PROJECT_LIMITS,
@@ -532,6 +537,8 @@ export async function createMilestone(
   const ctx = await requireProjectContext(db, actor, input.projectId);
   assertCanSuperviseProject(user, { supervisorId: ctx.row.supervisorId });
 
+  const dueAt = parseDueDateEndOfUtcDay(input.dueDate);
+
   return db.transaction((tx): ProjectMutationResult<MilestoneDTO> => {
     const existing = tx
       .select({ id: projectMilestones.id })
@@ -551,7 +558,7 @@ export async function createMilestone(
         assignmentId: input.projectId,
         title: input.title,
         description: input.description ?? "",
-        dueAt: parseDueDateEndOfUtcDay(input.dueDate),
+        dueAt,
         status: "not_started",
         position: existing.length,
         createdBy: user.id,
@@ -560,6 +567,17 @@ export async function createMilestone(
       })
       .returning()
       .all();
+    notifyUsersSync(
+      tx,
+      ctx.memberIds,
+      {
+        type: "milestone_created",
+        title: `Nouveau jalon : ${input.title}`,
+        body: `Un nouveau jalon « ${input.title} » a été défini pour « ${ctx.row.subjectTitle} », échéance le ${formatNotificationDate(dueAt)}.`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: mapMilestoneSync(created, ctx.peopleById, now),
@@ -606,6 +624,17 @@ export async function updateMilestone(
       .where(eq(projectMilestones.id, existing.id))
       .get();
     if (!updated) return { ok: false, error: "Jalon introuvable pour ce projet." };
+    notifyUsersSync(
+      tx,
+      ctx.memberIds,
+      {
+        type: "milestone_updated",
+        title: `Jalon modifié : ${updated.title}`,
+        body: `Le jalon « ${updated.title} » de « ${ctx.row.subjectTitle} » a été modifié, échéance le ${formatNotificationDate(updated.dueAt)}.`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: mapMilestoneSync(updated, ctx.peopleById, now),
@@ -771,6 +800,17 @@ export async function uploadDocument(
         })
         .returning()
         .all();
+      notifyUsersSync(
+        tx,
+        [ctx.row.supervisorId],
+        {
+          type: "document_uploaded",
+          title: `Nouveau livrable : ${input.title}`,
+          body: `${user.name} a déposé « ${input.title} » (${DELIVERABLE_TYPE_LABELS[input.deliverableType]} v${typedVersion}) pour « ${ctx.row.subjectTitle} ».`,
+          link: `/dashboard/projects/${input.projectId}`,
+        },
+        now,
+      );
       return {
         ok: true,
         data: {
@@ -841,6 +881,21 @@ export async function reviewDocument(
       .where(eq(projectDocuments.id, doc.id))
       .run();
 
+    const accepted = input.decision === "accepted";
+    notifyUsersSync(
+      tx,
+      ctx.memberIds,
+      {
+        type: accepted ? "document_accepted" : "document_revision_requested",
+        title: `${accepted ? "Livrable accepté" : "Révision demandée"} : ${doc.title}`,
+        body: `Votre livrable « ${doc.title} » (v${doc.version}) pour « ${ctx.row.subjectTitle} » a été ${
+          accepted ? "accepté" : "renvoyé pour révision"
+        }${comment ? ` : ${comment}` : "."}`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
+
     return {
       ok: true,
       data: {
@@ -909,6 +964,17 @@ export async function requestMeeting(
       })
       .returning()
       .all();
+    notifyUsersSync(
+      tx,
+      [ctx.row.supervisorId],
+      {
+        type: "meeting_requested",
+        title: `Demande de rendez-vous : ${ctx.row.subjectTitle}`,
+        body: `${user.name} demande un rendez-vous le ${formatNotificationDateTime(proposedAt)} : ${input.agenda}`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: {
@@ -962,6 +1028,21 @@ export async function decideMeeting(
       })
       .where(eq(projectMeetings.id, meeting.id))
       .run();
+
+    const accepted = input.decision === "accepted";
+    notifyUsersSync(
+      tx,
+      ctx.memberIds,
+      {
+        type: accepted ? "meeting_accepted" : "meeting_declined",
+        title: `${accepted ? "Rendez-vous confirmé" : "Rendez-vous refusé"} : ${ctx.row.subjectTitle}`,
+        body: `Votre demande de rendez-vous du ${formatNotificationDateTime(meeting.proposedAt)} a été ${
+          accepted ? "confirmée" : "refusée"
+        }${input.responseNote ? ` : ${input.responseNote}` : "."}`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
 
     return {
       ok: true,
@@ -1076,6 +1157,17 @@ export async function createComment(
       })
       .returning()
       .all();
+    notifyUsersSync(
+      tx,
+      ctx.memberIds,
+      {
+        type: "comment_created",
+        title: `Nouveau commentaire : ${ctx.row.subjectTitle}`,
+        body: `${user.name} a publié un retour : ${input.body.slice(0, 240)}`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: {
@@ -1151,6 +1243,17 @@ export async function addressComment(
       .set({ addressed: true, addressedById: user.id, addressedAt: now })
       .where(eq(projectComments.id, comment.id))
       .run();
+    notifyUsersSync(
+      tx,
+      [comment.authorId],
+      {
+        type: "comment_addressed",
+        title: `Retour pris en compte : ${ctx.row.subjectTitle}`,
+        body: `${user.name} a marqué votre commentaire comme pris en compte.`,
+        link: `/dashboard/projects/${input.projectId}`,
+      },
+      now,
+    );
     return {
       ok: true,
       data: {

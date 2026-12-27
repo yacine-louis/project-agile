@@ -20,8 +20,10 @@ import { Route as DashboardAssignmentsRouteImport } from './routes/dashboard/ass
 import { Route as DashboardCatalogueRouteImport } from './routes/dashboard/catalogue'
 import { Route as DashboardMySubjectsRouteImport } from './routes/dashboard/my-subjects'
 import { Route as DashboardMyTeamRouteImport } from './routes/dashboard/my-team'
+import { Route as DashboardNotificationsRouteImport } from './routes/dashboard/notifications'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardResponsableRouteImport } from './routes/dashboard/responsable'
+import { Route as DashboardStatisticsRouteImport } from './routes/dashboard/statistics'
 import { Route as DashboardStudentRouteImport } from './routes/dashboard/student'
 import { Route as DashboardSubjectProposalsRouteImport } from './routes/dashboard/subject-proposals'
 import { Route as DashboardSupervisorRouteImport } from './routes/dashboard/supervisor'
@@ -88,6 +90,11 @@ const DashboardMyTeamRoute = DashboardMyTeamRouteImport.update({
   path: '/my-team',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardProfileRoute = DashboardProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -96,6 +103,11 @@ const DashboardProfileRoute = DashboardProfileRouteImport.update({
 const DashboardResponsableRoute = DashboardResponsableRouteImport.update({
   id: '/responsable',
   path: '/responsable',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardStatisticsRoute = DashboardStatisticsRouteImport.update({
+  id: '/statistics',
+  path: '/statistics',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardStudentRoute = DashboardStudentRouteImport.update({
@@ -159,8 +171,10 @@ export interface FileRoutesByFullPath {
   '/dashboard/catalogue': typeof DashboardCatalogueRoute
   '/dashboard/my-subjects': typeof DashboardMySubjectsRoute
   '/dashboard/my-team': typeof DashboardMyTeamRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
+  '/dashboard/statistics': typeof DashboardStatisticsRoute
   '/dashboard/student': typeof DashboardStudentRoute
   '/dashboard/subject-proposals': typeof DashboardSubjectProposalsRoute
   '/dashboard/supervisor': typeof DashboardSupervisorRoute
@@ -182,8 +196,10 @@ export interface FileRoutesByTo {
   '/dashboard/catalogue': typeof DashboardCatalogueRoute
   '/dashboard/my-subjects': typeof DashboardMySubjectsRoute
   '/dashboard/my-team': typeof DashboardMyTeamRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
+  '/dashboard/statistics': typeof DashboardStatisticsRoute
   '/dashboard/student': typeof DashboardStudentRoute
   '/dashboard/subject-proposals': typeof DashboardSubjectProposalsRoute
   '/dashboard/supervisor': typeof DashboardSupervisorRoute
@@ -207,8 +223,10 @@ export interface FileRoutesById {
   '/dashboard/catalogue': typeof DashboardCatalogueRoute
   '/dashboard/my-subjects': typeof DashboardMySubjectsRoute
   '/dashboard/my-team': typeof DashboardMyTeamRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/responsable': typeof DashboardResponsableRoute
+  '/dashboard/statistics': typeof DashboardStatisticsRoute
   '/dashboard/student': typeof DashboardStudentRoute
   '/dashboard/subject-proposals': typeof DashboardSubjectProposalsRoute
   '/dashboard/supervisor': typeof DashboardSupervisorRoute
@@ -233,8 +251,10 @@ export interface FileRouteTypes {
     | '/dashboard/catalogue'
     | '/dashboard/my-subjects'
     | '/dashboard/my-team'
+    | '/dashboard/notifications'
     | '/dashboard/profile'
     | '/dashboard/responsable'
+    | '/dashboard/statistics'
     | '/dashboard/student'
     | '/dashboard/subject-proposals'
     | '/dashboard/supervisor'
@@ -256,8 +276,10 @@ export interface FileRouteTypes {
     | '/dashboard/catalogue'
     | '/dashboard/my-subjects'
     | '/dashboard/my-team'
+    | '/dashboard/notifications'
     | '/dashboard/profile'
     | '/dashboard/responsable'
+    | '/dashboard/statistics'
     | '/dashboard/student'
     | '/dashboard/subject-proposals'
     | '/dashboard/supervisor'
@@ -280,8 +302,10 @@ export interface FileRouteTypes {
     | '/dashboard/catalogue'
     | '/dashboard/my-subjects'
     | '/dashboard/my-team'
+    | '/dashboard/notifications'
     | '/dashboard/profile'
     | '/dashboard/responsable'
+    | '/dashboard/statistics'
     | '/dashboard/student'
     | '/dashboard/subject-proposals'
     | '/dashboard/supervisor'
@@ -379,6 +403,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardMyTeamRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/notifications': {
+      id: '/dashboard/notifications'
+      path: '/notifications'
+      fullPath: '/dashboard/notifications'
+      preLoaderRoute: typeof DashboardNotificationsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/profile': {
       id: '/dashboard/profile'
       path: '/profile'
@@ -391,6 +422,13 @@ declare module '@tanstack/react-router' {
       path: '/responsable'
       fullPath: '/dashboard/responsable'
       preLoaderRoute: typeof DashboardResponsableRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/statistics': {
+      id: '/dashboard/statistics'
+      path: '/statistics'
+      fullPath: '/dashboard/statistics'
+      preLoaderRoute: typeof DashboardStatisticsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/student': {
@@ -467,8 +505,10 @@ interface DashboardRouteChildren {
   DashboardCatalogueRoute: typeof DashboardCatalogueRoute
   DashboardMySubjectsRoute: typeof DashboardMySubjectsRoute
   DashboardMyTeamRoute: typeof DashboardMyTeamRoute
+  DashboardNotificationsRoute: typeof DashboardNotificationsRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardResponsableRoute: typeof DashboardResponsableRoute
+  DashboardStatisticsRoute: typeof DashboardStatisticsRoute
   DashboardStudentRoute: typeof DashboardStudentRoute
   DashboardSubjectProposalsRoute: typeof DashboardSubjectProposalsRoute
   DashboardSupervisorRoute: typeof DashboardSupervisorRoute
@@ -489,8 +529,10 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardCatalogueRoute: DashboardCatalogueRoute,
   DashboardMySubjectsRoute: DashboardMySubjectsRoute,
   DashboardMyTeamRoute: DashboardMyTeamRoute,
+  DashboardNotificationsRoute: DashboardNotificationsRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardResponsableRoute: DashboardResponsableRoute,
+  DashboardStatisticsRoute: DashboardStatisticsRoute,
   DashboardStudentRoute: DashboardStudentRoute,
   DashboardSubjectProposalsRoute: DashboardSubjectProposalsRoute,
   DashboardSupervisorRoute: DashboardSupervisorRoute,

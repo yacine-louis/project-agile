@@ -16,6 +16,7 @@ import {
   teams,
   users,
 } from "~/db/schema";
+import { notifyUsersSync } from "~/notifications/notifications.service.server";
 import {
   type ApplicationDTO,
   type ApplicationMutationResult,
@@ -215,9 +216,11 @@ export async function submitApplication(
     const subject = tx
       .select({
         id: subjects.id,
+        title: subjects.title,
         status: subjects.status,
         published: subjects.published,
         availablePlaces: subjects.availablePlaces,
+        proposedBy: subjects.proposedBy,
       })
       .from(subjects)
       .where(eq(subjects.id, input.subjectId))
@@ -272,6 +275,23 @@ export async function submitApplication(
     if (!application) {
       return { ok: false, error: "Candidature introuvable après création." };
     }
+    const teamName =
+      tx
+        .select({ name: teams.name })
+        .from(teams)
+        .where(eq(teams.id, teamId))
+        .get()?.name ?? "Une équipe";
+    notifyUsersSync(
+      tx,
+      [subject.proposedBy],
+      {
+        type: "application_submitted",
+        title: `Nouvelle candidature : ${subject.title}`,
+        body: `L'équipe « ${teamName} » a candidaté à votre sujet « ${subject.title} ».`,
+        link: "/dashboard/application-reviews",
+      },
+      now,
+    );
     return { ok: true, application };
   });
 }
@@ -377,6 +397,7 @@ export async function reviewApplication(
         teamId: applications.teamId,
         subjectId: applications.subjectId,
         status: applications.status,
+        subjectTitle: subjects.title,
         subjectStatus: subjects.status,
         subjectPublished: subjects.published,
         subjectAvailablePlaces: subjects.availablePlaces,
@@ -412,6 +433,30 @@ export async function reviewApplication(
 
     const now = new Date();
     const comment = normalizeApplicationMessage(input.comment) || null;
+    const teamMemberIds = tx
+      .select({ userId: teamMembers.userId })
+      .from(teamMembers)
+      .where(eq(teamMembers.teamId, row.teamId))
+      .all()
+      .map((member) => member.userId);
+    const autoRejectedRows =
+      input.decision === "accepted"
+        ? tx
+            .select({
+              id: applications.id,
+              subjectTitle: subjects.title,
+            })
+            .from(applications)
+            .innerJoin(subjects, eq(applications.subjectId, subjects.id))
+            .where(
+              and(
+                eq(applications.teamId, row.teamId),
+                eq(applications.status, "pending"),
+                ne(applications.id, row.id),
+              ),
+            )
+            .all()
+        : [];
 
     if (input.decision === "accepted") {
       tx.insert(assignments)
@@ -468,6 +513,38 @@ export async function reviewApplication(
 
     const updated = fetchApplicationSync(tx, row.id);
     if (!updated) return { ok: false, error: "Candidature introuvable." };
+
+    const accepted = input.decision === "accepted";
+    notifyUsersSync(
+      tx,
+      teamMemberIds,
+      {
+        type: accepted ? "application_accepted" : "application_rejected",
+        title: `${accepted ? "Candidature acceptée" : "Candidature rejetée"} : ${row.subjectTitle}`,
+        body: accepted
+          ? `Votre candidature pour le sujet « ${row.subjectTitle} » a été acceptée${
+              comment ? ` (commentaire : ${comment})` : ""
+            }.`
+          : `Votre candidature pour le sujet « ${row.subjectTitle} » a été rejetée${
+              comment ? ` (motif : ${comment})` : ""
+            }.`,
+        link: "/dashboard/applications",
+      },
+      now,
+    );
+    for (const other of autoRejectedRows) {
+      notifyUsersSync(
+        tx,
+        teamMemberIds,
+        {
+          type: "application_rejected",
+          title: `Candidature rejetée : ${other.subjectTitle}`,
+          body: `Votre candidature pour le sujet « ${other.subjectTitle} » a été clôturée automatiquement car votre équipe a été affectée à un autre sujet.`,
+          link: "/dashboard/applications",
+        },
+        now,
+      );
+    }
     return { ok: true, application: updated };
   });
 }

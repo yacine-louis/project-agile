@@ -22,6 +22,7 @@ import {
   GRADUATION_STATUSES,
   JURY_ROLES,
 } from "../graduations/graduation.constants";
+import { NOTIFICATION_TYPES } from "../notifications/notification.constants";
 
 export const users = sqliteTable("users", {
   id: text("id")
@@ -563,6 +564,35 @@ export const graduationEvaluations = sqliteTable(
   ],
 );
 
+/** Module 6 — in-app notifications delivered to a single recipient. */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type", { enum: NOTIFICATION_TYPES }).notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    link: text("link").notNull().default(""),
+    // Prevents duplicate deadline reminders (one row per user + dedupe key).
+    dedupeKey: text("dedupe_key"),
+    readAt: integer("read_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index("notifications_user_created_idx").on(table.userId, table.createdAt),
+    uniqueIndex("notifications_user_dedupe_unique")
+      .on(table.userId, table.dedupeKey)
+      .where(sql`dedupe_key is not null`),
+  ],
+);
+
 export const relations = defineRelations({
   users,
   sessions,
@@ -579,4 +609,5 @@ export const relations = defineRelations({
   graduations,
   graduationJuryMembers,
   graduationEvaluations,
+  notifications,
 });
